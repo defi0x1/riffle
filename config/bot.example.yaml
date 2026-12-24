@@ -56,3 +56,5 @@ miniapp_base_url: "https://t.me/FeeFarmBot/app"
 # Advisory per-/add cap, in USD. Only enforced when the target position already carries a
 # priced valuation to estimate against; refused outright above this, not silently clamped.
 max_add_value_usd: 5000
+# Set to true to only answer commands and never push a pool or position alert.
+disable_alerts: false

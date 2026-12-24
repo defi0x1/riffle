@@ -1,3 +1,4 @@
+mod alerts;
 mod auth;
 mod cli;
 mod config;

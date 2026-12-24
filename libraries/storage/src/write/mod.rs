@@ -31,6 +31,9 @@ pub use indicators::*;
 mod signals;
 pub use signals::*;
 
+mod alerts;
+pub use alerts::*;
+
 mod paper_positions;
 pub use paper_positions::*;
 

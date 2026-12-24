@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM sent_alerts WHERE chat_id = $1 AND alert_key = ANY($2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "cba9b11c81e75a030f0881490af656bc33a7c0ee1ec45dedf63851e9c9a25878"
+}

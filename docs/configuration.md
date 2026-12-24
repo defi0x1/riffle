@@ -259,6 +259,7 @@ Per-regime fields follow a fixed naming pattern: `_s` (Stable), `_v1` (establish
 | `--bot-token` / `BOT_TOKEN` | string | none | **yes** | Missing: startup fails (`clap` required-argument error). Present but wrong: every Telegram API call the bot makes fails; `teloxide`'s polling loop logs the error per the update-listener error path in `TelegramWorker::run` and keeps retrying rather than exiting. |
 | `--allowed-chats` / `ALLOWED_CHATS` | `Vec<i64>`, comma-separated | none | **yes** | Missing: startup fails. Empty list (`ALLOWED_CHATS=`): every chat is refused (`is_authorized` returns `false` for all input when the list is empty), so the bot runs but answers nothing -- not a crash, a silent no-op from the operator's point of view. |
 | `--max-rows` / `MAX_ROWS` | usize | `10` | no | Rows rendered per ranking command before pagination. Very large values risk hitting Telegram's message-length pagination path more often per command (more API calls, slower replies) rather than failing outright. |
+| `--disable-alerts` / `DISABLE_ALERTS` | bool | `false` | no | The bot only answers commands and never pushes a pool or position alert. |
 
 Note the naming here too: the flags are `--bot-token` / `--allowed-chats`, not
 `--telegram-bot-token` / `--telegram-allowed-chats` -- `#[group(id = "telegram")]` only affects how
