@@ -14,15 +14,19 @@ use tokio_util::sync::CancellationToken;
 use common::Worker;
 use lb_decode::PoolState;
 use source::{Source, WatchSet};
+use storage::queries::{PairPrice, watched_pair_prices};
 use storage::write::{
     NewActiveBinSnapshot, NewBinState, NewFeeParamUpdate, NewLbPoolState, NewPoolSnapshot,
     insert_active_bin_snapshots, insert_bin_states, insert_fee_param_updates, insert_pool_state,
     upsert_lb_pool_params,
 };
 
-use crate::convert::{decimal_from_u64, decimal_from_u128, diff_fee_params, fee_bps};
+use crate::convert::{decimal_from_u64, decimal_from_u128, diff_fee_params, fee_bps, value_usd};
 use crate::workers::progress::Progress;
 use crate::workers::state_buffer::StateBuffer;
+
+/// How old a token price may be and still value a pool: a few missed discovery sweeps.
+const PRICE_MAX_AGE_MINUTES: i64 = 60;
 
 /// Drives the tier-1 (watched) state stream, coalesces updates by pool, and writes pool
 /// snapshots, active-bin snapshots and the full bin distribution in batches. The watch set is
@@ -79,6 +83,7 @@ impl StateWorker {
     fn build_rows(
         update: &source::StateUpdate,
         previous: Option<&PoolState>,
+        pair_price: Option<&PairPrice>,
     ) -> eyre::Result<Option<UpdateRows>> {
         let Some(state) = &update.lb_pair else {
             return Ok(None);
@@ -90,18 +95,26 @@ impl StateWorker {
         let price = lb_math::bin_price(state.active_bin_id, state.bin_step)
             .map_err(|e| eyre::eyre!("Computing active bin price: {e}"))?;
 
+        let active = update
+            .bin_arrays
+            .iter()
+            .flat_map(|ba| ba.bins.iter())
+            .find(|b| b.bin_id == state.active_bin_id);
+        let active_tvl_usd =
+            active.and_then(|bin| value_usd(bin.amount_x, bin.amount_y, pair_price?));
+
         let snapshot = NewPoolSnapshot {
             pool_address: pool_address.clone(),
             ts,
             slot: update.slot as i64,
             price,
             // The account group fetched here is LbPair + BinArrays, not the reserve token
-            // accounts, so raw reserves and any USD figure derived from them are not
-            // available at this layer.
+            // accounts, so whole-pool reserves are not available at this layer. TVL comes
+            // from pool_flow_snapshots instead.
             reserve_x_raw: None,
             reserve_y_raw: None,
             tvl_usd: None,
-            active_tvl_usd: None,
+            active_tvl_usd,
             total_fee_bps: base_fee_bps + dynamic_fee_bps,
         };
 
@@ -117,11 +130,7 @@ impl StateWorker {
             dynamic_fee_bps,
         };
 
-        let active_bin = update
-            .bin_arrays
-            .iter()
-            .flat_map(|ba| ba.bins.iter())
-            .find(|b| b.bin_id == state.active_bin_id)
+        let active_bin = active
             .map(|bin| {
                 eyre::Result::<_>::Ok(NewActiveBinSnapshot {
                     pool_address: pool_address.clone(),
@@ -131,7 +140,7 @@ impl StateWorker {
                     amount_x: decimal_from_u64(bin.amount_x),
                     amount_y: decimal_from_u64(bin.amount_y),
                     liquidity_supply: decimal_from_u128(bin.liquidity_supply)?,
-                    quote_value_usd: None,
+                    quote_value_usd: active_tvl_usd,
                 })
             })
             .transpose()?;
@@ -206,7 +215,11 @@ impl StateWorker {
         }))
     }
 
-    async fn flush(&self, buffer: &mut StateBuffer) -> eyre::Result<()> {
+    async fn flush(
+        &self,
+        buffer: &mut StateBuffer,
+        prices: &HashMap<String, PairPrice>,
+    ) -> eyre::Result<()> {
         if buffer.is_empty() {
             return Ok(());
         }
@@ -230,7 +243,11 @@ impl StateWorker {
                 max_block_time = max_block_time.max(update.block_time);
 
                 let previous = last_params.get(&update.pool).cloned();
-                match Self::build_rows(update, previous.as_ref()) {
+                match Self::build_rows(
+                    update,
+                    previous.as_ref(),
+                    prices.get(&update.pool.to_string()),
+                ) {
                     Ok(Some(rows)) => {
                         snapshots.push(rows.snapshot);
                         lb_states.push(rows.lb_state);
@@ -289,6 +306,13 @@ impl StateWorker {
             return Ok(());
         }
 
+        // Reloaded with the watch set, so a price is at most one refresh cycle behind.
+        let fresh_after = Utc::now() - chrono::Duration::minutes(PRICE_MAX_AGE_MINUTES);
+        let prices: HashMap<String, PairPrice> = watched_pair_prices(&self.pool, fresh_after)
+            .await?
+            .into_iter()
+            .collect();
+
         let pools: Vec<Pubkey> = watched
             .iter()
             .filter_map(|w| w.pool_address.parse().ok())
@@ -304,14 +328,14 @@ impl StateWorker {
             tokio::select! {
                 biased;
                 _ = ct.cancelled() => {
-                    if let Err(e) = self.flush(&mut buffer).await {
+                    if let Err(e) = self.flush(&mut buffer, &prices).await {
                         tracing::error!(error = ?e, "Final state flush before shutdown failed");
                     }
                     return Ok(());
                 }
                 _ = tokio::time::sleep_until(deadline) => break,
                 _ = flush_timer.tick() => {
-                    if let Err(e) = self.flush(&mut buffer).await {
+                    if let Err(e) = self.flush(&mut buffer, &prices).await {
                         tracing::error!(error = ?e, "Flushing state buffer failed, will retry");
                     }
                 }
@@ -320,7 +344,7 @@ impl StateWorker {
                         Some(update) => {
                             buffer.offer(update);
                             if buffer.len() >= self.flush_batch_size
-                                && let Err(e) = self.flush(&mut buffer).await
+                                && let Err(e) = self.flush(&mut buffer, &prices).await
                             {
                                 tracing::error!(error = ?e, "Flushing state buffer failed, will retry");
                             }
@@ -331,7 +355,7 @@ impl StateWorker {
             }
         }
 
-        self.flush(&mut buffer).await
+        self.flush(&mut buffer, &prices).await
     }
 }
 

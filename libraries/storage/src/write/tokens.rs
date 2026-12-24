@@ -1,7 +1,7 @@
 use chrono::{DateTime, Utc};
 use eyre::WrapErr;
 use rust_decimal::Decimal;
-use sqlx::PgExecutor;
+use sqlx::{PgExecutor, PgPool};
 
 #[derive(Clone, Debug)]
 pub struct NewToken {
@@ -74,6 +74,109 @@ pub async fn upsert_token<'e, E: PgExecutor<'e>>(executor: E, row: &NewToken) ->
     .wrap_err_with(|| format!("Upserting token {}", row.mint))?;
 
     Ok(())
+}
+
+/// What a mint account itself says. Writing this row is what marks the mint as checked.
+#[derive(Clone, Debug)]
+pub struct NewMint {
+    pub mint: String,
+    pub decimals: i16,
+    pub mint_authority: Option<String>,
+    pub freeze_authority: Option<String>,
+    pub token_program: String,
+    pub extensions: serde_json::Value,
+    pub supply: Decimal,
+    pub updated_at: DateTime<Utc>,
+}
+
+pub async fn upsert_mint<'e, E: PgExecutor<'e>>(executor: E, row: &NewMint) -> eyre::Result<()> {
+    sqlx::query!(
+        r#"
+        INSERT INTO tokens (
+            mint, decimals, mint_authority, freeze_authority, token_program, extensions,
+            supply, updated_at
+        )
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+        ON CONFLICT (mint) DO UPDATE SET
+            decimals         = EXCLUDED.decimals,
+            mint_authority   = EXCLUDED.mint_authority,
+            freeze_authority = EXCLUDED.freeze_authority,
+            token_program    = EXCLUDED.token_program,
+            extensions       = EXCLUDED.extensions,
+            supply           = EXCLUDED.supply,
+            updated_at       = EXCLUDED.updated_at
+        "#,
+        row.mint,
+        row.decimals,
+        row.mint_authority,
+        row.freeze_authority,
+        row.token_program,
+        row.extensions,
+        row.supply,
+        row.updated_at,
+    )
+    .execute(executor)
+    .await
+    .wrap_err_with(|| format!("Upserting mint {}", row.mint))?;
+
+    Ok(())
+}
+
+#[derive(Clone, Debug)]
+pub struct TokenMarketUpdate {
+    pub mint: String,
+    pub symbol: Option<String>,
+    pub name: Option<String>,
+    pub holder_count: Option<i32>,
+    pub is_verified: Option<bool>,
+    pub price_usd: Option<f64>,
+}
+
+// Updates only: a mint whose account has not been read yet has no row, and must not gain one
+// from here. updated_at is left alone because it records when the account was last read.
+pub async fn update_token_market(
+    pool: &PgPool,
+    rows: &[TokenMarketUpdate],
+    at: DateTime<Utc>,
+) -> eyre::Result<u64> {
+    if rows.is_empty() {
+        return Ok(0);
+    }
+
+    let mint: Vec<&str> = rows.iter().map(|r| r.mint.as_str()).collect();
+    let symbol: Vec<Option<&str>> = rows.iter().map(|r| r.symbol.as_deref()).collect();
+    let name: Vec<Option<&str>> = rows.iter().map(|r| r.name.as_deref()).collect();
+    let holder_count: Vec<Option<i32>> = rows.iter().map(|r| r.holder_count).collect();
+    let is_verified: Vec<Option<bool>> = rows.iter().map(|r| r.is_verified).collect();
+    let price_usd: Vec<Option<f64>> = rows.iter().map(|r| r.price_usd).collect();
+
+    let result = sqlx::query!(
+        r#"
+        UPDATE tokens t SET
+            symbol           = COALESCE(u.symbol, t.symbol),
+            name             = COALESCE(u.name, t.name),
+            holder_count     = COALESCE(u.holder_count, t.holder_count),
+            is_verified      = COALESCE(u.is_verified, t.is_verified),
+            price_usd        = COALESCE(u.price_usd, t.price_usd),
+            price_updated_at = CASE WHEN u.price_usd IS NULL THEN t.price_updated_at ELSE $7 END
+        FROM UNNEST(
+            $1::text[], $2::text[], $3::text[], $4::int[], $5::boolean[], $6::float8[]
+        ) AS u (mint, symbol, name, holder_count, is_verified, price_usd)
+        WHERE t.mint = u.mint
+        "#,
+        &mint as &[&str],
+        &symbol as &[Option<&str>],
+        &name as &[Option<&str>],
+        &holder_count as &[Option<i32>],
+        &is_verified as &[Option<bool>],
+        &price_usd as &[Option<f64>],
+        at,
+    )
+    .execute(pool)
+    .await
+    .wrap_err_with(|| format!("Updating market data for {} tokens", rows.len()))?;
+
+    Ok(result.rows_affected())
 }
 
 #[cfg(all(test, feature = "db-tests"))]

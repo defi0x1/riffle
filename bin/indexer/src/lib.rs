@@ -20,7 +20,10 @@ use workers::{
 fn build_source(config: &SourceConfig) -> eyre::Result<Arc<dyn Source>> {
     let source: Arc<dyn Source> = match config.backend {
         Backend::Rpc => Arc::new(RpcSource::new(config.rpc.clone())?),
-        Backend::Geyser => Arc::new(GeyserSource::new(config.geyser.clone())?),
+        Backend::Geyser => Arc::new(GeyserSource::new(
+            config.geyser.clone(),
+            config.rpc.clone(),
+        )?),
     };
     Ok(source)
 }

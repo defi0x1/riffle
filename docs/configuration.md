@@ -80,7 +80,7 @@ signal counts) is surfaced through the Grafana dashboard's direct Postgres queri
 
 | Flag / env | Type | Default | Required | Effect of a bad value |
 |---|---|---|---|---|
-| `--discovery-interval` / `DISCOVERY_INTERVAL` | duration (`humantime`) | `600s` | no | Shorter: more frequent full-universe scans, more RPC load from `getProgramAccounts`. Longer: newly created pools take longer to appear at all. |
+| `--discovery-interval` / `DISCOVERY_INTERVAL` | duration (`humantime`) | `300s` | no | Pause between full-universe sweeps, on top of the minutes a sweep takes. Shorter: more load on `getProgramAccounts` and the market-data API. Longer: unwatched pools miss 10-minute buckets, and new pools take longer to appear. |
 | `--discovery-batch-size` / `DISCOVERY_BATCH_SIZE` | usize | `200` | no | Bounds how many brand-new pools get a full account fetch per discovery tick. Too high on a cold start against a large existing universe bursts RPC calls; too low means the backlog of undiscovered pools drains slowly. |
 | `--state-flush-interval` / `STATE_FLUSH_INTERVAL` | duration | `10s` | no | How often buffered pool/bin state is written to Postgres regardless of batch size. Longer increases the window of data held only in memory (lost on a crash). |
 | `--state-flush-batch-size` / `STATE_FLUSH_BATCH_SIZE` | usize | `50` | no | Buffered state updates that force an immediate flush before the timer fires. |

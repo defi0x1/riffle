@@ -83,7 +83,7 @@ demotion_margin: 20
 
 # ---- discovery and flush cadence (top-level Args, no group) ----
 # Interval between full-universe pool discovery sweeps.
-discovery_interval: 600s
+discovery_interval: 300s
 # Newly discovered pools fully onboarded (full account fetch, row created) per discovery
 # tick -- bounds the RPC burst on a cold start against an existing large universe.
 discovery_batch_size: 200

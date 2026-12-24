@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE tokens t SET\n            symbol           = COALESCE(u.symbol, t.symbol),\n            name             = COALESCE(u.name, t.name),\n            holder_count     = COALESCE(u.holder_count, t.holder_count),\n            is_verified      = COALESCE(u.is_verified, t.is_verified),\n            price_usd        = COALESCE(u.price_usd, t.price_usd),\n            price_updated_at = CASE WHEN u.price_usd IS NULL THEN t.price_updated_at ELSE $7 END\n        FROM UNNEST(\n            $1::text[], $2::text[], $3::text[], $4::int[], $5::boolean[], $6::float8[]\n        ) AS u (mint, symbol, name, holder_count, is_verified, price_usd)\n        WHERE t.mint = u.mint\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "Int4Array",
+        "BoolArray",
+        "Float8Array",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "5939730621e272e4ff532b95afdbc8a63eb8333fefad3da71b9e5007d8978256"
+}

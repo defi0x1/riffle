@@ -39,6 +39,16 @@ pub fn c_fill_for(previous_regime: Option<Regime>) -> f64 {
     }
 }
 
+struct BaseMint<'a> {
+    mint: &'a str,
+    checked: bool,
+    mint_authority: &'a Option<String>,
+    freeze_authority: &'a Option<String>,
+    extensions: &'a Option<serde_json::Value>,
+    top10_share: Option<f64>,
+    top1_share: Option<f64>,
+}
+
 /// Risk-gate inputs for the non-quote side of the pair. Several checks this gate wants
 /// (RugCheck's insider/bundle flag, Jupiter route depth, the wash-trading signer scan) need
 /// data sources this pass does not read; they are marked `unavailable` rather than guessed
@@ -49,39 +59,46 @@ pub fn risk_gate_inputs(pool: &PoolForScoring, now: DateTime<Utc>) -> RiskGateIn
 
     // Prefer the recognised quote side; if both or neither are recognised, token_y is the
     // conventional quote side in bin AMM's swap_for_y orientation.
-    let (quote_asset, base_mint_authority, base_freeze_authority, base_top10, base_top1) =
-        if y_is_quote || !x_is_quote {
-            (
-                quote_asset_of(&pool.token_y).unwrap_or(QuoteAsset::Other),
-                &pool.x_mint_authority,
-                &pool.x_freeze_authority,
-                pool.x_top10_share,
-                pool.x_top1_share,
-            )
-        } else {
-            (
-                quote_asset_of(&pool.token_x).unwrap_or(QuoteAsset::Other),
-                &pool.y_mint_authority,
-                &pool.y_freeze_authority,
-                pool.y_top10_share,
-                pool.y_top1_share,
-            )
-        };
+    let (quote_mint, base) = if y_is_quote || !x_is_quote {
+        (
+            &pool.token_y,
+            BaseMint {
+                mint: &pool.token_x,
+                checked: pool.x_mint_checked,
+                mint_authority: &pool.x_mint_authority,
+                freeze_authority: &pool.x_freeze_authority,
+                extensions: &pool.x_extensions,
+                top10_share: pool.x_top10_share,
+                top1_share: pool.x_top1_share,
+            },
+        )
+    } else {
+        (
+            &pool.token_x,
+            BaseMint {
+                mint: &pool.token_y,
+                checked: pool.y_mint_checked,
+                mint_authority: &pool.y_mint_authority,
+                freeze_authority: &pool.y_freeze_authority,
+                extensions: &pool.y_extensions,
+                top10_share: pool.y_top10_share,
+                top1_share: pool.y_top1_share,
+            },
+        )
+    };
+    let extension = |key: &str| base.extensions.as_ref().and_then(|e| e.get(key));
 
     RiskGateInputs {
-        mint_authority_present: base_mint_authority.is_some(),
-        freeze_authority_present: base_freeze_authority.is_some(),
-        freeze_authority_is_documented_multisig: false,
-        // Token-2022 extension flags are not in `PoolForScoring` yet -- `tokens.extensions`
-        // is read as JSON and would need its own decode. This pass does not read them, so
-        // it has not observed a permanent delegate, a transfer hook or a transfer fee one
-        // way or the other; `None` renders these unavailable rather than reporting the
-        // pass a real decode has never confirmed.
-        token2022_has_permanent_delegate: None,
-        token2022_has_transfer_hook: None,
-        token2022_transfer_fee_bps: None,
-        top10_holder_share: base_top10,
-        top1_holder_share: base_top1,
+        mint_authority_present: base.checked.then_some(base.mint_authority.is_some()),
+        freeze_authority_present: base.checked.then_some(base.freeze_authority.is_some()),
+        authorities_are_documented: matches!(base.mint, USDC | USDT),
+        token2022_has_permanent_delegate: extension("permanent_delegate").and_then(|v| v.as_bool()),
+        token2022_has_transfer_hook: extension("transfer_hook").and_then(|v| v.as_bool()),
+        token2022_transfer_fee_bps: extension("transfer_fee_bps")
+            .and_then(|v| v.as_u64())
+            .and_then(|v| u16::try_from(v).ok()),
+        top10_holder_share: base.top10_share,
+        top1_holder_share: base.top1_share,
         insider_bundle_flagged: None,
         other_venue_depth_ratio: None,
         cex_listed: false,
@@ -91,7 +108,7 @@ pub fn risk_gate_inputs(pool: &PoolForScoring, now: DateTime<Utc>) -> RiskGateIn
         days_since_last_fee_param_change: None,
         pool_status_enabled: pool.status == 0,
         activation_passed: true,
-        quote_asset,
+        quote_asset: quote_asset_of(quote_mint).unwrap_or(QuoteAsset::Other),
         // The wash-trading signer scan and round-trip ratio are not computed in this pass
         // -- `None` renders both unavailable rather than reporting the clean value a real
         // computation has never produced.
@@ -127,14 +144,18 @@ mod tests {
                 .with_timezone(&Utc),
             first_liquidity_at: None,
             is_blacklisted: false,
+            x_mint_checked: true,
             x_mint_authority: None,
             x_freeze_authority: None,
             x_top10_share: Some(0.1),
             x_top1_share: Some(0.05),
+            x_extensions: None,
+            y_mint_checked: true,
             y_mint_authority: Some("some_authority".to_string()),
             y_freeze_authority: None,
             y_top10_share: Some(0.5),
             y_top1_share: Some(0.2),
+            y_extensions: None,
         }
     }
 
@@ -146,8 +167,9 @@ mod tests {
             .with_timezone(&Utc);
         let inputs = risk_gate_inputs(&pool, now);
         assert_eq!(inputs.quote_asset, QuoteAsset::Sol);
-        assert!(
+        assert_eq!(
             inputs.mint_authority_present,
+            Some(true),
             "the memecoin side has a mint authority"
         );
         assert_eq!(inputs.top10_holder_share, Some(0.5));
@@ -165,39 +187,55 @@ mod tests {
             .with_timezone(&Utc);
         let inputs = risk_gate_inputs(&pool, now);
         assert_eq!(inputs.quote_asset, QuoteAsset::Sol);
-        assert!(inputs.mint_authority_present);
+        assert_eq!(inputs.mint_authority_present, Some(true));
     }
 
-    /// The regression test for the original defect: this pass does not read Token-2022
-    /// extensions, wash-trading volume, or fee-parameter-change history, so it must not
-    /// report any of those checks as measured -- whether that measurement would read as a
-    /// pass (`false`/`0`/`0.0`) or, for the fee-change check, a value chosen specifically
-    /// because it always passes (`9_999.0` days). If a future edit reintroduces a
-    /// hard-coded value here, the corresponding `assert_eq!(.., None)` below fails.
     #[test]
     fn test_unmeasured_risk_inputs_are_reported_unavailable_not_fabricated_passes() {
-        let pool = base_pool();
+        let mut pool = base_pool();
+        pool.y_mint_checked = false;
+        pool.y_mint_authority = None;
         let now = DateTime::parse_from_rfc3339("2026-09-01T00:00:00Z")
             .unwrap()
             .with_timezone(&Utc);
         let inputs = risk_gate_inputs(&pool, now);
 
         assert_eq!(
-            inputs.token2022_has_permanent_delegate, None,
-            "never decoded in this pass -- must not be reported as a measured `false`"
+            inputs.mint_authority_present, None,
+            "a mint that was never read must not look like one without an authority"
         );
+        assert_eq!(inputs.freeze_authority_present, None);
+        assert_eq!(inputs.token2022_has_permanent_delegate, None);
         assert_eq!(inputs.token2022_has_transfer_hook, None);
         assert_eq!(inputs.token2022_transfer_fee_bps, None);
-        assert_eq!(
-            inputs.signer_top_n_share_of_24h_volume, None,
-            "wash-screen signer scan never runs in this pass"
-        );
+        assert_eq!(inputs.signer_top_n_share_of_24h_volume, None);
         assert_eq!(inputs.round_trip_ratio, None);
-        assert_eq!(
-            inputs.days_since_last_fee_param_change, None,
-            "fee_param_updates is never read in this pass -- must not fabricate a large \
-             'stable' value"
-        );
+        assert_eq!(inputs.days_since_last_fee_param_change, None);
+    }
+
+    #[test]
+    fn test_token_2022_extensions_reach_the_gate() {
+        let mut pool = base_pool();
+        pool.y_extensions = Some(serde_json::json!({
+            "permanent_delegate": true, "transfer_hook": false, "transfer_fee_bps": 250,
+        }));
+        let inputs = risk_gate_inputs(&pool, pool.created_at);
+        assert_eq!(inputs.token2022_has_permanent_delegate, Some(true));
+        assert_eq!(inputs.token2022_has_transfer_hook, Some(false));
+        assert_eq!(inputs.token2022_transfer_fee_bps, Some(250));
+    }
+
+    #[test]
+    fn test_only_an_issued_stablecoin_base_has_documented_authorities() {
+        let mut pool = base_pool();
+        assert!(!risk_gate_inputs(&pool, pool.created_at).authorities_are_documented);
+
+        pool.token_x = USDC.to_string();
+        pool.token_y = USDT.to_string();
+        pool.x_mint_authority = Some("issuer".to_string());
+        let inputs = risk_gate_inputs(&pool, pool.created_at);
+        assert_eq!(inputs.mint_authority_present, Some(true));
+        assert!(inputs.authorities_are_documented);
     }
 
     #[test]

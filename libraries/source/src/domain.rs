@@ -1,3 +1,4 @@
+use chrono::{DateTime, Utc};
 use solana_sdk::pubkey::Pubkey;
 
 use lb_decode::{BinArrayState, DecodedEvent, PoolState};
@@ -69,11 +70,43 @@ pub struct FlowMetrics {
     pub apr: f64,
     pub apy: f64,
     pub volume: WindowedMetric,
+    /// Total swap fees, the protocol share included.
     pub fees: WindowedMetric,
+    pub protocol_fees: WindowedMetric,
     pub fee_tvl_ratio: WindowedMetric,
     pub has_farm: bool,
     pub is_blacklisted: bool,
     pub launchpad: Option<String>,
+    pub created_at: Option<DateTime<Utc>>,
+    pub token_x: Option<TokenMarket>,
+    pub token_y: Option<TokenMarket>,
+}
+
+/// What the public data API reports about one token. Nothing here is read from the chain, so
+/// it feeds prices and labels, never the mint checks -- see `MintInfo` for those.
+#[derive(Clone, Debug)]
+pub struct TokenMarket {
+    pub mint: Pubkey,
+    pub symbol: Option<String>,
+    pub name: Option<String>,
+    pub decimals: Option<u8>,
+    pub price_usd: Option<f64>,
+    pub holders: Option<i64>,
+    pub is_verified: Option<bool>,
+}
+
+/// A mint account read from the chain, with the Token-2022 extensions the risk gate checks.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MintInfo {
+    pub mint: Pubkey,
+    pub token_program: Pubkey,
+    pub decimals: u8,
+    pub supply: u64,
+    pub mint_authority: Option<Pubkey>,
+    pub freeze_authority: Option<Pubkey>,
+    pub permanent_delegate: bool,
+    pub transfer_hook: bool,
+    pub transfer_fee_bps: u16,
 }
 
 /// What the active backend can supply. The scorer reads this to decide whether the

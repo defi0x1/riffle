@@ -1,0 +1,48 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT DISTINCT ON (pool_address)\n            pool_address, tvl_usd, volume_30m_usd, fees_30m_usd, protocol_fees_30m_usd\n        FROM pool_flow_snapshots\n        WHERE pool_address = ANY($1) AND ts >= $2 AND ts < $3\n        ORDER BY pool_address, ts DESC\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "pool_address",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "tvl_usd",
+        "type_info": "Numeric"
+      },
+      {
+        "ordinal": 2,
+        "name": "volume_30m_usd",
+        "type_info": "Numeric"
+      },
+      {
+        "ordinal": 3,
+        "name": "fees_30m_usd",
+        "type_info": "Numeric"
+      },
+      {
+        "ordinal": 4,
+        "name": "protocol_fees_30m_usd",
+        "type_info": "Numeric"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "4704f3766a41ec5ac25e2889ff79c210c8b5e5eaf4e8ec51abf400e7d835b760"
+}

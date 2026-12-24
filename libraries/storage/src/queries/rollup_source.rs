@@ -71,6 +71,10 @@ pub struct SnapshotBucketAgg {
     pub active_bin_close: Option<i32>,
     pub total_fee_bps: Option<Decimal>,
     pub va_close: Option<i32>,
+    pub price_open: Option<f64>,
+    pub price_high: Option<f64>,
+    pub price_low: Option<f64>,
+    pub price_close: Option<f64>,
 }
 
 // A row present here is what marks a pool as having a genuine observation in the window --
@@ -92,7 +96,11 @@ pub async fn pool_snapshot_bucket_aggregates(
             (array_agg(d.active_bin_id ORDER BY s.ts ASC))[1] AS active_bin_open,
             (array_agg(d.active_bin_id ORDER BY s.ts DESC))[1] AS active_bin_close,
             (array_agg(s.total_fee_bps ORDER BY s.ts DESC))[1] AS total_fee_bps,
-            (array_agg(d.volatility_accumulator ORDER BY s.ts DESC))[1] AS va_close
+            (array_agg(d.volatility_accumulator ORDER BY s.ts DESC))[1] AS va_close,
+            (array_agg(s.price ORDER BY s.ts ASC))[1] AS price_open,
+            max(s.price) AS price_high,
+            min(s.price) AS price_low,
+            (array_agg(s.price ORDER BY s.ts DESC))[1] AS price_close
         FROM pool_snapshots s
         LEFT JOIN lb_pool_state d ON d.pool_address = s.pool_address AND d.ts = s.ts
         WHERE s.pool_address = ANY($1) AND s.ts >= $2 AND s.ts < $3

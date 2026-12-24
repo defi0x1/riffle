@@ -45,6 +45,7 @@ pub async fn reset_pool_fixture(pool: &PgPool, pool_address: &str) {
         "active_bin_snapshots",
         "bin_states",
         "pool_snapshots",
+        "pool_flow_snapshots",
         "lb_pool_state",
         "muted_pools",
         "pool_metrics_5m",

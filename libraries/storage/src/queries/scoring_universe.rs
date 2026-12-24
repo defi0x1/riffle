@@ -25,15 +25,20 @@ pub struct PoolForScoring {
     pub first_liquidity_at: Option<DateTime<Utc>>,
     pub is_blacklisted: bool,
 
+    /// Whether the mint account was read; the authorities below mean nothing when it was not.
+    pub x_mint_checked: bool,
     pub x_mint_authority: Option<String>,
     pub x_freeze_authority: Option<String>,
     pub x_top10_share: Option<f64>,
     pub x_top1_share: Option<f64>,
+    pub x_extensions: Option<serde_json::Value>,
 
+    pub y_mint_checked: bool,
     pub y_mint_authority: Option<String>,
     pub y_freeze_authority: Option<String>,
     pub y_top10_share: Option<f64>,
     pub y_top1_share: Option<f64>,
+    pub y_extensions: Option<serde_json::Value>,
 }
 
 pub async fn scoring_universe(pool: &PgPool, venue: i16) -> eyre::Result<Vec<PoolForScoring>> {
@@ -45,10 +50,14 @@ pub async fn scoring_universe(pool: &PgPool, venue: i16) -> eyre::Result<Vec<Poo
             d.bin_step, d.base_factor, d.variable_fee_control,
             p.protocol_share_bps, p.base_fee_bps, p.tvl_usd, p.status,
             p.activation_point, p.created_at, p.first_liquidity_at, p.is_blacklisted,
+            tx.mint IS NOT NULL AS "x_mint_checked!",
             tx.mint_authority AS x_mint_authority, tx.freeze_authority AS x_freeze_authority,
             tx.top10_share AS x_top10_share, tx.top1_share AS x_top1_share,
+            tx.extensions AS x_extensions,
+            ty.mint IS NOT NULL AS "y_mint_checked!",
             ty.mint_authority AS y_mint_authority, ty.freeze_authority AS y_freeze_authority,
-            ty.top10_share AS y_top10_share, ty.top1_share AS y_top1_share
+            ty.top10_share AS y_top10_share, ty.top1_share AS y_top1_share,
+            ty.extensions AS y_extensions
         FROM pools p
         JOIN lb_pool_params d ON d.pool_address = p.pool_address
         LEFT JOIN tokens tx ON tx.mint = p.token_x

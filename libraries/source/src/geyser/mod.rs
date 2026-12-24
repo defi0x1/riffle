@@ -10,21 +10,26 @@ use futures::stream::BoxStream;
 use solana_sdk::pubkey::Pubkey;
 
 use crate::{
-    Capabilities, ChainEvent, EventFilter, FlowMetrics, GeyserConfig, PoolMeta, Source,
-    StateUpdate, WatchSet,
+    Capabilities, ChainEvent, EventFilter, FlowMetrics, GeyserConfig, MintInfo, PoolMeta,
+    RpcConfig, Source, StateUpdate, WatchSet, rpc::RpcSource,
 };
 
 pub struct GeyserSource {
     config: GeyserConfig,
+    // Prices, USD flow and mint accounts are not in the subscription.
+    rpc: RpcSource,
 }
 
 impl GeyserSource {
-    pub fn new(config: GeyserConfig) -> eyre::Result<Self> {
+    pub fn new(config: GeyserConfig, rpc: RpcConfig) -> eyre::Result<Self> {
         // Fail at construction, not on first stream use: a missing endpoint or an
         // unparseable commitment level should surface at startup.
         connection::ConnectionConfig::new(&config)?;
         filters::parse_commitment(&config.geyser_commitment)?;
-        Ok(Self { config })
+        Ok(Self {
+            config,
+            rpc: RpcSource::new(rpc)?,
+        })
     }
 }
 
@@ -42,16 +47,18 @@ impl Source for GeyserSource {
         events::event_stream(&self.config, filter)
     }
 
-    async fn flow_metrics(&self, _pools: &[Pubkey]) -> eyre::Result<Option<Vec<FlowMetrics>>> {
-        // Geyser derives its own flow metrics from decoded swap events rather than
-        // deferring to the public API.
-        Ok(None)
+    async fn flow_metrics(&self, pools: &[Pubkey]) -> eyre::Result<Vec<FlowMetrics>> {
+        self.rpc.flow_metrics(pools).await
+    }
+
+    async fn mint_accounts(&self, mints: &[Pubkey]) -> eyre::Result<Vec<MintInfo>> {
+        self.rpc.mint_accounts(mints).await
     }
 
     fn capabilities(&self) -> Capabilities {
         Capabilities {
             swap_level_events: true,
-            own_flow_metrics: true,
+            own_flow_metrics: false,
             push_latency: true,
             buy_sell_split: true,
         }

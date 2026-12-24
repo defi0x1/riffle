@@ -1,12 +1,13 @@
 use std::collections::HashSet;
 
+use chrono::DateTime;
 use eyre::WrapErr;
 use reqwest_middleware::{ClientBuilder, ClientWithMiddleware};
 use reqwest_retry::{RetryTransientMiddleware, policies::ExponentialBackoff};
 use serde::Deserialize;
 use solana_sdk::pubkey::Pubkey;
 
-use crate::{FlowMetrics, RpcConfig, WindowedMetric};
+use crate::{FlowMetrics, RpcConfig, TokenMarket, WindowedMetric};
 
 use super::cache::NegativeCache;
 
@@ -134,6 +135,8 @@ struct DatapiPool {
     #[serde(default)]
     fees: DatapiWindowed,
     #[serde(default)]
+    protocol_fees: DatapiWindowed,
+    #[serde(default)]
     fee_tvl_ratio: DatapiWindowed,
     #[serde(default)]
     has_farm: bool,
@@ -141,6 +144,48 @@ struct DatapiPool {
     is_blacklisted: bool,
     #[serde(default)]
     launchpad: Option<String>,
+    // Unix milliseconds.
+    #[serde(default)]
+    created_at: Option<i64>,
+    #[serde(default)]
+    token_x: Option<DatapiToken>,
+    #[serde(default)]
+    token_y: Option<DatapiToken>,
+}
+
+#[derive(Deserialize)]
+struct DatapiToken {
+    address: String,
+    #[serde(default)]
+    symbol: Option<String>,
+    #[serde(default)]
+    name: Option<String>,
+    #[serde(default)]
+    decimals: Option<u8>,
+    #[serde(default)]
+    price: Option<f64>,
+    #[serde(default)]
+    holders: Option<i64>,
+    #[serde(default)]
+    is_verified: Option<bool>,
+}
+
+impl DatapiToken {
+    fn into_market(self) -> eyre::Result<TokenMarket> {
+        Ok(TokenMarket {
+            mint: self
+                .address
+                .parse()
+                .wrap_err_with(|| "Parsing token mint from datapi")?,
+            symbol: self.symbol,
+            name: self.name,
+            decimals: self.decimals,
+            // The API reports 0 for a token it cannot price.
+            price_usd: self.price.filter(|p| p.is_finite() && *p > 0.0),
+            holders: self.holders,
+            is_verified: self.is_verified,
+        })
+    }
 }
 
 #[derive(Deserialize, Default)]
@@ -200,10 +245,14 @@ impl DatapiPool {
             apy: self.apy,
             volume: self.volume.into(),
             fees: self.fees.into(),
+            protocol_fees: self.protocol_fees.into(),
             fee_tvl_ratio: self.fee_tvl_ratio.into(),
             has_farm: self.has_farm,
             is_blacklisted: self.is_blacklisted,
             launchpad: self.launchpad,
+            created_at: self.created_at.and_then(DateTime::from_timestamp_millis),
+            token_x: self.token_x.map(DatapiToken::into_market).transpose()?,
+            token_y: self.token_y.map(DatapiToken::into_market).transpose()?,
         })
     }
 }
@@ -258,5 +307,30 @@ mod tests {
         let metrics = pool.into_flow_metrics().unwrap();
         assert_eq!(metrics.tvl, 0.0);
         assert_eq!(metrics.volume.h24, 0.0);
+        assert!(metrics.created_at.is_none() && metrics.token_x.is_none());
+    }
+
+    #[test]
+    fn test_token_market_data_is_parsed_and_a_zero_price_is_unknown() {
+        let mint = Pubkey::new_unique();
+        let raw = format!(
+            r#"{{
+            "address": "{}",
+            "created_at": 1795116232000,
+            "protocol_fees": {{ "30m": 0.5 }},
+            "token_x": {{ "address": "{mint}", "symbol": "AAA", "decimals": 9, "price": 1.5, "holders": 12 }},
+            "token_y": {{ "address": "{mint}", "price": 0.0 }}
+        }}"#,
+            Pubkey::new_unique()
+        );
+
+        let pool: DatapiPool = serde_json::from_str(&raw).unwrap();
+        let metrics = pool.into_flow_metrics().unwrap();
+        assert_eq!(metrics.created_at.unwrap().timestamp(), 1_795_116_232);
+        assert_eq!(metrics.protocol_fees.m30, 0.5);
+        let x = metrics.token_x.unwrap();
+        assert_eq!((x.mint, x.decimals), (mint, Some(9)));
+        assert_eq!((x.price_usd, x.holders), (Some(1.5), Some(12)));
+        assert_eq!(metrics.token_y.unwrap().price_usd, None);
     }
 }

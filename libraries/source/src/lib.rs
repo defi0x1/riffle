@@ -30,9 +30,13 @@ pub trait Source: Send + Sync {
     /// decodes them from a full transaction subscription.
     fn event_stream(&self, filter: EventFilter) -> BoxStream<'_, ChainEvent>;
 
-    /// Flow metrics (volume, fees, TVL) for pools we cannot derive them for ourselves. RPC:
-    /// the public data API. Geyser: `None` -- flow is computed from our own decoded events.
-    async fn flow_metrics(&self, pools: &[Pubkey]) -> eyre::Result<Option<Vec<FlowMetrics>>>;
+    /// Flow metrics (volume, fees, TVL) and token prices, from the public data API on either
+    /// backend: decoded events carry raw token amounts, not USD.
+    async fn flow_metrics(&self, pools: &[Pubkey]) -> eyre::Result<Vec<FlowMetrics>>;
+
+    /// Mint accounts, read from the chain. A mint that is missing or does not decode is left
+    /// out of the result, so the caller can tell "not checked" from "checked and clean".
+    async fn mint_accounts(&self, mints: &[Pubkey]) -> eyre::Result<Vec<MintInfo>>;
 
     fn capabilities(&self) -> Capabilities;
 }

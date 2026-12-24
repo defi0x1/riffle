@@ -35,6 +35,10 @@ fn bars_per_day(tf: Timeframe) -> usize {
     }
 }
 
+fn bucket_width(tf: Timeframe) -> chrono::Duration {
+    chrono::Duration::minutes(1_440 / bars_per_day(tf) as i64)
+}
+
 fn dec_f64(d: Option<Decimal>) -> Option<f64> {
     d.and_then(|v| v.to_f64())
 }
@@ -46,12 +50,23 @@ pub fn assemble(
     timeframe: Timeframe,
 ) -> Option<AssembledInputs> {
     let current = history.first()?;
-    let latest_bar = OhlcBar {
+    let mut latest_bar = OhlcBar {
         open: current.price_open?,
         high: current.price_high?,
         low: current.price_low?,
         close: current.price_close?,
     };
+    // An unwatched pool is sampled about once per bucket, so on its own its bar has no range
+    // and would read as zero volatility. Starting from the previous close keeps the move
+    // between samples.
+    if let Some(previous) = history.get(1)
+        && current.bucket_start - previous.bucket_start == bucket_width(timeframe)
+        && let Some(close) = previous.price_close
+    {
+        latest_bar.open = close;
+        latest_bar.high = latest_bar.high.max(close);
+        latest_bar.low = latest_bar.low.min(close);
+    }
 
     // Chronological order for return/window math.
     let asc: Vec<&PoolMetricsHistoryRow> = history.iter().rev().collect();
@@ -262,6 +277,22 @@ mod tests {
         assert_eq!(out.previous.vol, Some(500.0));
         assert_eq!(out.previous.fee, Some(2.0));
         assert_eq!(out.previous.tvl, Some(10_000.0));
+    }
+
+    #[test]
+    fn test_bar_opens_at_the_previous_close_only_when_buckets_are_adjacent() {
+        let single_sample = |n, price: f64| {
+            let mut r = row(n, price, 1_000, 3, 100_000);
+            (r.price_high, r.price_low) = (Some(price), Some(price));
+            r
+        };
+        let adjacent = [single_sample(1, 1.1), single_sample(0, 1.0)];
+        let bar = assemble(&adjacent, Timeframe::M5).unwrap().latest_bar;
+        assert_eq!((bar.open, bar.high, bar.low), (1.0, 1.1, 1.0));
+
+        let gap = [single_sample(5, 1.1), single_sample(0, 1.0)];
+        let bar = assemble(&gap, Timeframe::M5).unwrap().latest_bar;
+        assert_eq!((bar.open, bar.high, bar.low), (1.1, 1.1, 1.1));
     }
 
     #[test]

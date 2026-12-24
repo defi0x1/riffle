@@ -339,9 +339,9 @@ mod tests {
 
     fn clean_risk_inputs() -> RiskGateInputs {
         RiskGateInputs {
-            mint_authority_present: false,
-            freeze_authority_present: false,
-            freeze_authority_is_documented_multisig: false,
+            mint_authority_present: Some(false),
+            freeze_authority_present: Some(false),
+            authorities_are_documented: false,
             token2022_has_permanent_delegate: Some(false),
             token2022_has_transfer_hook: Some(false),
             token2022_transfer_fee_bps: Some(0),

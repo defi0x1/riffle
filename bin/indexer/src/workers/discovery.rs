@@ -2,19 +2,30 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use chrono::Utc;
+use chrono::{DateTime, Utc};
 use eyre::WrapErr;
 use futures::StreamExt;
-use rust_decimal::Decimal;
+use solana_sdk::pubkey::Pubkey;
 use sqlx::PgPool;
 use tokio_util::sync::CancellationToken;
 
 use common::{Worker, tick_loop};
-use source::{Source, WatchSet};
-use storage::queries::{PoolForScoring, scoring_universe};
-use storage::write::{NewPool, upsert_lb_pool, upsert_pool};
+use source::{FlowMetrics, Source, WatchSet};
+use storage::queries::{PoolForScoring, mints_to_refresh, scoring_universe};
+use storage::types::tier;
+use storage::write::{
+    NewPool, TokenMarketUpdate, insert_pool_flow_snapshots, insert_pool_state, update_token_market,
+    upsert_lb_pool, upsert_mint, upsert_pool,
+};
 
-use crate::convert::{PoolMetadata, pool_rows, unix_to_datetime};
+use crate::convert::{
+    PoolMetadata, flow_row, mint_row, pool_rows, snapshot_from_flow, token_market_row,
+    unix_to_datetime, usd,
+};
+
+/// Mint authorities can be revoked but rarely change otherwise, so a few reads a day is enough.
+const MINT_MAX_AGE_HOURS: i64 = 6;
+const MINTS_PER_TICK: i64 = 1_000;
 
 /// Full-universe pool discovery. Every discovery tick diffs the chain's own pool set against
 /// what `pools` already holds (`scoring_universe`): an address on-chain but not in the
@@ -47,7 +58,8 @@ impl DiscoveryWorker {
 
     async fn onboard_new_pools(
         &self,
-        addresses: Vec<solana_sdk::pubkey::Pubkey>,
+        addresses: Vec<Pubkey>,
+        flow: &HashMap<Pubkey, FlowMetrics>,
     ) -> eyre::Result<usize> {
         if addresses.is_empty() {
             return Ok(0);
@@ -65,11 +77,14 @@ impl DiscoveryWorker {
                 continue;
             };
 
+            let market = flow.get(&update.pool);
             let meta = PoolMetadata {
-                tvl_usd: None,
-                is_blacklisted: false,
-                launchpad: None,
-                created_at: unix_to_datetime(update.block_time),
+                tvl_usd: market.and_then(|m| usd(m.tvl)),
+                is_blacklisted: market.is_some_and(|m| m.is_blacklisted),
+                launchpad: market.and_then(|m| m.launchpad.clone()),
+                created_at: market
+                    .and_then(|m| m.created_at)
+                    .unwrap_or_else(|| unix_to_datetime(update.block_time)),
                 updated_at: Utc::now(),
             };
             let (shared, params) = pool_rows(&update.pool, &state, &meta)?;
@@ -87,28 +102,11 @@ impl DiscoveryWorker {
     async fn refresh_known_pools(
         &self,
         existing: &HashMap<String, PoolForScoring>,
+        flow: &HashMap<Pubkey, FlowMetrics>,
     ) -> eyre::Result<usize> {
-        let addresses: Vec<solana_sdk::pubkey::Pubkey> = existing
-            .keys()
-            .filter_map(|addr| addr.parse().ok())
-            .collect();
-        if addresses.is_empty() {
-            return Ok(0);
-        }
-
-        let Some(flow) = self
-            .source
-            .flow_metrics(&addresses)
-            .await
-            .wrap_err_with(|| "Fetching flow metrics for known pools")?
-        else {
-            // Geyser computes its own flow metrics from decoded events; nothing to refresh here.
-            return Ok(0);
-        };
-
         let now = Utc::now();
         let mut refreshed = 0usize;
-        for row in flow {
+        for row in flow.values() {
             let address = row.pool.to_string();
             let Some(prior) = existing.get(&address) else {
                 continue;
@@ -124,12 +122,12 @@ impl DiscoveryWorker {
                 token_y: prior.token_y.clone(),
                 base_fee_bps: prior.base_fee_bps,
                 protocol_share_bps: prior.protocol_share_bps,
-                tvl_usd: Decimal::from_f64_retain(row.tvl),
+                tvl_usd: usd(row.tvl),
                 status: prior.status,
                 creator: None,
                 activation_point: prior.activation_point,
                 created_at: prior.created_at,
-                first_liquidity_at: prior.first_liquidity_at,
+                first_liquidity_at: prior.first_liquidity_at.or(row.created_at),
                 is_blacklisted: row.is_blacklisted,
                 launchpad: row.launchpad.clone(),
                 tags: Vec::new(),
@@ -143,6 +141,59 @@ impl DiscoveryWorker {
         }
 
         Ok(refreshed)
+    }
+
+    /// Stores this sweep's flow for every known pool that is watched or traded in the last
+    /// day, plus a price snapshot for the unwatched ones, which nothing else observes.
+    async fn record_flow(
+        &self,
+        existing: &HashMap<String, PoolForScoring>,
+        flow: &HashMap<Pubkey, FlowMetrics>,
+        slots: &HashMap<Pubkey, u64>,
+        observed_at: DateTime<Utc>,
+    ) -> eyre::Result<()> {
+        let mut flow_rows = Vec::new();
+        let mut snapshots = Vec::new();
+        for row in flow.values() {
+            let Some(known) = existing.get(&row.pool.to_string()) else {
+                continue;
+            };
+            let watched = known.tier == tier::WATCHED;
+            if !watched && row.volume.h24 <= 0.0 {
+                continue;
+            }
+            flow_rows.push(flow_row(row, observed_at));
+            if !watched {
+                let slot = slots.get(&row.pool).copied().unwrap_or(0);
+                snapshots.extend(snapshot_from_flow(row, slot, observed_at));
+            }
+        }
+        insert_pool_flow_snapshots(&self.pool, &flow_rows).await?;
+        insert_pool_state(&self.pool, &snapshots, &[]).await
+    }
+
+    /// Reads mint accounts that were never read or have gone stale, then applies this sweep's
+    /// prices and labels to every mint that has a row.
+    async fn refresh_tokens(&self, flow: &HashMap<Pubkey, FlowMetrics>) -> eyre::Result<()> {
+        let now = Utc::now();
+        let stale_before = now - chrono::Duration::hours(MINT_MAX_AGE_HOURS);
+        let mints: Vec<Pubkey> = mints_to_refresh(&self.pool, stale_before, MINTS_PER_TICK)
+            .await?
+            .iter()
+            .filter_map(|m| m.parse().ok())
+            .collect();
+        for info in self.source.mint_accounts(&mints).await? {
+            upsert_mint(&self.pool, &mint_row(&info, now)).await?;
+        }
+
+        let tokens: HashMap<Pubkey, TokenMarketUpdate> = flow
+            .values()
+            .flat_map(|f| f.token_x.iter().chain(&f.token_y))
+            .map(|t| (t.mint, token_market_row(t)))
+            .collect();
+        let tokens: Vec<TokenMarketUpdate> = tokens.into_values().collect();
+        update_token_market(&self.pool, &tokens, now).await?;
+        Ok(())
     }
 
     async fn tick(&self) -> eyre::Result<()> {
@@ -159,8 +210,11 @@ impl DiscoveryWorker {
             .discover_pools()
             .await
             .wrap_err_with(|| "Discovering pools")?;
-        let discovered_set: HashSet<String> =
-            discovered.iter().map(|p| p.address.to_string()).collect();
+        let slots: HashMap<Pubkey, u64> = discovered
+            .iter()
+            .map(|p| (p.address, p.discovered_at_slot))
+            .collect();
+        let discovered_set: HashSet<String> = slots.keys().map(|p| p.to_string()).collect();
 
         let missing = existing
             .keys()
@@ -177,15 +231,34 @@ impl DiscoveryWorker {
             );
         }
 
-        let new_addresses: Vec<_> = discovered
-            .iter()
-            .filter(|p| !existing.contains_key(&p.address.to_string()))
-            .take(self.batch_size)
-            .map(|p| p.address)
-            .collect();
+        // Without flow, onboarding still proceeds; it just loses the volume ordering.
+        let addresses: Vec<Pubkey> = slots.keys().copied().collect();
+        let flow: HashMap<Pubkey, FlowMetrics> = match self.source.flow_metrics(&addresses).await {
+            Ok(rows) => rows.into_iter().map(|f| (f.pool, f)).collect(),
+            Err(e) => {
+                tracing::error!(error = ?e, "Fetching flow metrics failed, continuing without");
+                HashMap::new()
+            }
+        };
+        let observed_at = Utc::now();
 
-        let onboarded = self.onboard_new_pools(new_addresses).await?;
-        let refreshed = self.refresh_known_pools(&existing).await?;
+        // Most pools never trade, so the busiest ones are onboarded first.
+        let mut new_addresses: Vec<Pubkey> = addresses
+            .into_iter()
+            .filter(|p| !existing.contains_key(&p.to_string()))
+            .collect();
+        let volume = |p: &Pubkey| flow.get(p).map_or(0.0, |f| f.volume.h24);
+        new_addresses.sort_by(|a, b| volume(b).total_cmp(&volume(a)));
+        new_addresses.truncate(self.batch_size);
+
+        self.record_flow(&existing, &flow, &slots, observed_at)
+            .await
+            .wrap_err_with(|| "Recording pool flow")?;
+        let onboarded = self.onboard_new_pools(new_addresses, &flow).await?;
+        let refreshed = self.refresh_known_pools(&existing, &flow).await?;
+        self.refresh_tokens(&flow)
+            .await
+            .wrap_err_with(|| "Refreshing tokens")?;
 
         tracing::info!(
             discovered = discovered.len(),

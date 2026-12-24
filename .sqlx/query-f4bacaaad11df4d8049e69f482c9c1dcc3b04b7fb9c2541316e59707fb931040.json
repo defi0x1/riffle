@@ -1,0 +1,47 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT\n            p.pool_address,\n            tx.decimals AS x_decimals, ty.decimals AS y_decimals,\n            tx.price_usd AS \"x_price_usd!\", ty.price_usd AS \"y_price_usd!\"\n        FROM pools p\n        JOIN tokens tx ON tx.mint = p.token_x\n        JOIN tokens ty ON ty.mint = p.token_y\n        WHERE p.tier = $1\n          AND tx.price_usd IS NOT NULL AND tx.price_updated_at >= $2\n          AND ty.price_usd IS NOT NULL AND ty.price_updated_at >= $2\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "pool_address",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "x_decimals",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 2,
+        "name": "y_decimals",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 3,
+        "name": "x_price_usd!",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 4,
+        "name": "y_price_usd!",
+        "type_info": "Float8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int2",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "f4bacaaad11df4d8049e69f482c9c1dcc3b04b7fb9c2541316e59707fb931040"
+}
