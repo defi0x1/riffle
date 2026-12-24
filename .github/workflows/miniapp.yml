@@ -1,0 +1,38 @@
+name: Mini App
+
+# fixtures/ is shared with the Rust transaction builders, so a change there runs these tests too.
+on:
+  push:
+    branches: [main]
+    paths: ['miniapp/**', 'fixtures/**', '.github/workflows/miniapp.yml']
+  pull_request:
+    paths: ['miniapp/**', 'fixtures/**', '.github/workflows/miniapp.yml']
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # A new push to a pull request makes its older run pointless. Runs on main always finish.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  miniapp:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: miniapp
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: miniapp/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Test
+        run: npm test
