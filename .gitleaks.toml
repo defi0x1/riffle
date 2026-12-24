@@ -20,6 +20,12 @@ regexes = [
   '''EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v''',
 ]
 
+paths = [
+  # Recorded unsigned mainnet transactions. Their pool and position addresses are public, and
+  # trip generic-api-key by sitting next to fields named token_x/token_y.
+  '''fixtures/[a-z_]+_tx/[a-z_]+\.json''',
+]
+
 # config/*.example.yaml and .env.example are deliberately NOT path-allowlisted here. A path
 # entry would exempt the whole file from every rule, which is exactly wrong for a file whose
 # entire job is holding a credential-shaped value -- it would stop a real key pasted in by
