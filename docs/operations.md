@@ -237,6 +237,23 @@ In every case the fix for "the process was down" is the same -- restart it -- an
 part, not all, of the "I need the missing window's data" gap: the swap/liquidity-event raw layer,
 not pool state and not the rollup/indicator layers built on top of it.
 
+## Holder concentration
+
+The indexer looks up the largest holders of every watched pool's token, at most every 6 hours. A
+pool fails the risk gate when one wallet holds 15% or more of the supply, or the top ten hold 35% or
+more (`TOP1_HOLDER_SHARE_MAX`, `TOP10_HOLDER_SHARE_MAX` on `scorer`).
+
+**Needs an endpoint that allows `getTokenLargestAccounts`.** Public endpoints usually refuse it. The
+indexer then logs `Holder lookups failed`, and the check shows as unavailable without blocking the
+pool.
+
+- Accounts owned by a program are left out, because most are pool vaults. Supply parked in a program
+  or a multisig is therefore not counted.
+- An exchange wallet counts as one holder, so a widely listed token can fail. Raise the limits if
+  that rejects pools you trust.
+- Only the 20 largest accounts are read. When many belong to programs, the top-ten share is an
+  underestimate.
+
 ## First bring-up checklist
 
 - `DATABASE_URL` set and reachable (`postgres://feefarm:feefarm@localhost:5432/feefarm` against

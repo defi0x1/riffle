@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT t.mint\n        FROM tokens t\n        WHERE (t.holders_checked_at IS NULL OR t.holders_checked_at < $1)\n          AND t.mint <> ALL($2)\n          AND EXISTS (\n              SELECT 1 FROM pools p\n              WHERE p.tier = $3 AND (p.token_x = t.mint OR p.token_y = t.mint)\n          )\n        ORDER BY t.holders_checked_at ASC NULLS FIRST\n        LIMIT $4\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "mint",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "TextArray",
+        "Int2",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "5d601ac782e9ad5b7ddce1ae90b1bbbc0d2071f40af123f414cf5cc0c624ee5f"
+}

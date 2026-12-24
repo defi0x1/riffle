@@ -6,8 +6,8 @@ use solana_rpc_client::nonblocking::rpc_client::RpcClient;
 use solana_sdk::pubkey::Pubkey;
 
 use crate::{
-    Capabilities, ChainEvent, EventFilter, FlowMetrics, MintInfo, PoolMeta, RpcConfig, Source,
-    StateUpdate, WatchSet,
+    Capabilities, ChainEvent, EventFilter, FlowMetrics, HolderShares, MintInfo, PoolMeta,
+    RpcConfig, Source, StateUpdate, WatchSet,
 };
 
 use super::datapi::DatapiClient;
@@ -66,6 +66,10 @@ impl Source for RpcSource {
 
     async fn mint_accounts(&self, mints: &[Pubkey]) -> eyre::Result<Vec<MintInfo>> {
         self.poller.fetch_mints(mints).await
+    }
+
+    async fn holder_shares(&self, mint: Pubkey) -> eyre::Result<HolderShares> {
+        self.poller.fetch_holder_shares(mint).await
     }
 
     fn capabilities(&self) -> Capabilities {

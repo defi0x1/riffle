@@ -15,10 +15,11 @@ use lb_decode::{decode_bin_array, decode_lb_pair};
 use metrics::{RPC_CALL_DURATION_SECS, RPC_CALL_TOTAL};
 
 use crate::bin_array::surrounding_bin_arrays;
-use crate::{MintInfo, StateUpdate, WatchSet};
+use crate::{HolderShares, MintInfo, StateUpdate, WatchSet};
 
 use super::batching::{AccountGroup, MAX_KEYS_PER_CALL, MAX_POOL_KEYS_PER_BATCH, pack_groups};
 use super::clock::{CLOCK_SYSVAR, decode_clock};
+use super::holders::holder_shares;
 use super::mints::decode_mint;
 
 fn account_group_for(pool: Pubkey, last_active_bin_id: Option<i32>) -> AccountGroup {
@@ -197,6 +198,37 @@ impl StatePoller {
             }
         }
         Ok(found)
+    }
+
+    pub async fn fetch_holder_shares(&self, mint: Pubkey) -> eyre::Result<HolderShares> {
+        let largest = {
+            let _permit = self
+                .semaphore
+                .acquire()
+                .await
+                .wrap_err_with(|| "Acquiring RPC concurrency permit")?;
+            // Not retried: an endpoint that refuses this call refuses it every time, and the
+            // caller asks again on its own schedule.
+            self.client
+                .get_token_largest_accounts(&mint)
+                .await
+                .wrap_err_with(|| format!("Listing the largest accounts of {mint}"))?
+        };
+        let mut keys = vec![mint];
+        for account in &largest {
+            keys.push(account.address.parse()?);
+        }
+
+        // The mint is read in the same call, so balances and supply are from one slot.
+        let (_, accounts) = self.get_multiple_accounts(&keys).await?;
+        let mut accounts = accounts.into_iter();
+        let mint_account = accounts
+            .next()
+            .flatten()
+            .ok_or_else(|| eyre::eyre!("Mint {mint} does not exist"))?;
+        // An account closed between the two calls holds nothing.
+        let holders: Vec<Account> = accounts.flatten().collect();
+        holder_shares(&decode_mint(mint, &mint_account)?, &holders)
     }
 }
 

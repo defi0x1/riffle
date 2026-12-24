@@ -109,6 +109,13 @@ pub struct MintInfo {
     pub transfer_fee_bps: u16,
 }
 
+/// Fractions of supply held by a mint's largest wallets.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct HolderShares {
+    pub top1: f64,
+    pub top10: f64,
+}
+
 /// What the active backend can supply. The scorer reads this to decide whether the
 /// timing-based organic-flow estimator is available and to label rationale accordingly --
 /// this is not decoration, an alert must say which estimators fed it.

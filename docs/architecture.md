@@ -349,8 +349,8 @@ Documented here rather than implied by silence:
   today, since reconstructing account state as of a past slot needs an archival RPC node. Filling
   the raw event tables also does not retroactively fix a `pool_metrics`/`indicators` rollup gap for
   the same window -- `RollupWorker` never revisits a bucket once its tick has moved past it.
-- Two risk-gate checks (sellability, copycat-ticker detection) and the holder and
-  wash-trading risk-gate inputs are not measured. They are recorded as unavailable and do not fail
+- Two risk-gate checks (sellability, copycat-ticker detection) and the wash-trading risk-gate
+  inputs are not measured. They are recorded as unavailable and do not fail
   the gate. A mint that has not been read does.
 - The paper-position outcome worker runs two horizons (24h, 72h), not a third longer one referenced
   in nearby comments.

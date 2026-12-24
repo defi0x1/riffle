@@ -11,11 +11,11 @@ use tokio_util::sync::CancellationToken;
 
 use common::{Worker, tick_loop};
 use source::{FlowMetrics, Source, WatchSet};
-use storage::queries::{PoolForScoring, mints_to_refresh, scoring_universe};
+use storage::queries::{PoolForScoring, holders_to_refresh, mints_to_refresh, scoring_universe};
 use storage::types::tier;
 use storage::write::{
-    NewPool, TokenMarketUpdate, insert_pool_flow_snapshots, insert_pool_state, update_token_market,
-    upsert_lb_pool, upsert_mint, upsert_pool,
+    NewPool, TokenMarketUpdate, insert_pool_flow_snapshots, insert_pool_state, record_holder_check,
+    update_token_market, upsert_lb_pool, upsert_mint, upsert_pool,
 };
 
 use crate::convert::{
@@ -26,6 +26,16 @@ use crate::convert::{
 /// Mint authorities can be revoked but rarely change otherwise, so a few reads a day is enough.
 const MINT_MAX_AGE_HOURS: i64 = 6;
 const MINTS_PER_TICK: i64 = 1_000;
+
+/// Each lookup is two RPC calls, so they are spread over several sweeps.
+const HOLDER_CHECKS_PER_TICK: i64 = 25;
+/// Quote tokens. The risk gate judges the other side of the pair, and holders of a token this
+/// widely held are also the slowest to list.
+const QUOTE_MINTS: [&str; 3] = [
+    "So11111111111111111111111111111111111111112",
+    "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+    "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB",
+];
 
 /// Full-universe pool discovery. Every discovery tick diffs the chain's own pool set against
 /// what `pools` already holds (`scoring_universe`): an address on-chain but not in the
@@ -196,6 +206,42 @@ impl DiscoveryWorker {
         Ok(())
     }
 
+    /// Looks up the largest holders of watched pools' tokens.
+    async fn refresh_holders(&self) -> eyre::Result<()> {
+        let now = Utc::now();
+        let stale_before = now - chrono::Duration::hours(MINT_MAX_AGE_HOURS);
+        let mints = holders_to_refresh(
+            &self.pool,
+            stale_before,
+            &QUOTE_MINTS.map(str::to_string),
+            HOLDER_CHECKS_PER_TICK,
+        )
+        .await?;
+
+        let mut failed = 0usize;
+        let mut last_error = None;
+        for mint in &mints {
+            let shares = match self.source.holder_shares(mint.parse()?).await {
+                Ok(shares) => Some((shares.top1, shares.top10)),
+                Err(e) => {
+                    failed += 1;
+                    last_error = Some(e);
+                    None
+                }
+            };
+            record_holder_check(&self.pool, mint, shares, now).await?;
+        }
+        if let Some(e) = last_error {
+            tracing::warn!(
+                error = ?e,
+                failed,
+                tried = mints.len(),
+                "Holder lookups failed; does the RPC endpoint allow getTokenLargestAccounts?"
+            );
+        }
+        Ok(())
+    }
+
     async fn tick(&self) -> eyre::Result<()> {
         let existing_rows = scoring_universe(&self.pool, storage::types::venue::BIN_AMM)
             .await
@@ -259,6 +305,9 @@ impl DiscoveryWorker {
         self.refresh_tokens(&flow)
             .await
             .wrap_err_with(|| "Refreshing tokens")?;
+        self.refresh_holders()
+            .await
+            .wrap_err_with(|| "Refreshing holders")?;
 
         tracing::info!(
             discovered = discovered.len(),

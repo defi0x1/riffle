@@ -38,5 +38,9 @@ pub trait Source: Send + Sync {
     /// out of the result, so the caller can tell "not checked" from "checked and clean".
     async fn mint_accounts(&self, mints: &[Pubkey]) -> eyre::Result<Vec<MintInfo>>;
 
+    /// How much of a mint's supply its largest wallets hold. Many public RPC endpoints refuse
+    /// this call, so an error is routine and means "not measured".
+    async fn holder_shares(&self, mint: Pubkey) -> eyre::Result<HolderShares>;
+
     fn capabilities(&self) -> Capabilities;
 }
