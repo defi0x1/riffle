@@ -3,17 +3,30 @@
 [![ci](https://github.com/defi0x1/riffle/actions/workflows/ci.yml/badge.svg)](https://github.com/defi0x1/riffle/actions/workflows/ci.yml)
 ![status: in development](https://img.shields.io/badge/status-in%20development-orange)
 
-![riffle alerts in Telegram: a pool now qualifies, a pool is no longer worth it, a position is out of range](docs/assets/hero.svg)
+Two pools. Which one would you rather provide liquidity to?
 
-**That 400% APR pool might be losing you money.**
+| | Stablecoin pair | Meme coin |
+|---|---:|---:|
+| Fees per day, per $1 at the current price | $0.0028 | **$4.22** |
+| Typical daily price move | 0.02% | 15% |
+| riffle's score | **12.0** | 1.94 |
+| Score it needs | 1.5 | 3.0 |
 
-APR shows what a pool pays. It hides what you lose when the price moves against you. In one study of
-WETH/USD pools on Base,
-[only about one in six liquidity providers avoided a loss](https://arxiv.org/abs/2604.22069).
+The meme coin pays 1,500 times more, and riffle turns it down.
 
-riffle puts both sides in one number: **expected fees over expected loss**. It scores Solana pools
-around the clock, messages you on Telegram when one is worth entering, and messages you again when it
-is time to leave.
+Fees grow with volume, but what you lose to price moves grows with the *square* of volatility. A pool
+that swings twice as hard has to earn four times the fees just to be as good. So riffle ranks Solana
+pools by the ratio of the two:
+
+```
+score = 2 × fee rate × turnover × bin width × (1 − protocol cut) ÷ volatility²
+```
+
+At 1, fees only cover the expected loss. riffle then marks the score down for volume that does not
+look organic, and asks for more margin the wilder the pool is.
+
+<sub>Worked examples, not live pools. Both are
+[tests in this repository](libraries/lb_math/src/worked_examples.rs).</sub>
 
 > **In active development. Not officially launched.** riffle is an experiment, and things will change
 > or break. Do not use it with real funds: there has been no external audit, and default thresholds are
@@ -21,15 +34,12 @@ is time to leave.
 
 ## Why riffle
 
-**It ranks on what you keep.** Fees are weighed against the loss that price movement is expected to
-cause, after the protocol's cut. A pool with huge volume and a wild price can rank below a quiet one.
-
 **It catches pools while they are heating up.** Every pool is scored over 5 minutes, 10 minutes,
 1 hour, 4 hours and 24 hours. Strong at one hour but weak at twenty-four? It is
 just warming up. The reverse is fading.
 
-**It tells you when to leave.** Most tools help you get in. riffle also alerts you when a pool stops
-qualifying, and when the price leaves your range and your position stops earning.
+**It tells you when to leave.** You get an alert when a pool stops qualifying, and when the
+price leaves your range and your position stops earning.
 
 **It checks the token first.** A pool does not qualify if someone can still mint more of the token or
 freeze your balance. USDC and USDT are the only exceptions.
