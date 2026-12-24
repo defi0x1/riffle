@@ -1,147 +1,97 @@
 # riffle
 
-LP fee farming on Solana. riffle indexes liquidity pools, ranks them by the LP fees they pay net of
-adverse selection rather than by what is trending, and serves the ranking through a Telegram bot. A
-Telegram Mini App lets a user open and manage positions from a wallet held on their own device.
+[![ci](https://github.com/defi0x1/riffle/actions/workflows/ci.yml/badge.svg)](https://github.com/defi0x1/riffle/actions/workflows/ci.yml)
+![status: in development](https://img.shields.io/badge/status-in%20development-orange)
 
-> **Experimental. Do not use with real funds.** The code has had no external audit, and the full
-> flow from build to signature to confirmation has not been proven against a live cluster. See
-> [Status](#status).
+![riffle alerts in Telegram: a pool now qualifies, a pool is no longer worth it, a position is out of range](docs/assets/hero.svg)
 
-The ranking is written once, against a venue abstraction, because the algebra is shared across
-concentrated-liquidity designs -- they differ by a geometry term, not by structure. A bin AMM
-is the venue implemented today; see [`docs/venues.md`](docs/venues.md) for what adding another
-actually costs, including the parts of the query layer that are not venue-generic yet.
+**That 400% APR pool might be losing you money.**
 
-The backend is keyless: it builds unsigned transactions and relays signed ones. Private keys exist
-only in the Mini App, encrypted under the user's passphrase. See [`docs/security.md`](docs/security.md).
+APR shows what a pool pays. It hides what you lose when the price moves against you. In one study of
+WETH/USD pools on Base,
+[only about one in six liquidity providers avoided a loss](https://arxiv.org/abs/2604.22069).
+
+riffle puts both sides in one number: **expected fees over expected loss**. It scores Solana pools
+around the clock, messages you on Telegram when one is worth entering, and messages you again when it
+is time to leave.
+
+> **In active development. Not officially launched.** riffle is an experiment, and things will change
+> or break. Do not use it with real funds: there has been no external audit, and default thresholds are
+> not calibrated. Alerts and `/track` are landing next. See [Status](#status).
+
+## Why riffle
+
+**It ranks on what you keep.** Fees are weighed against the loss that price movement is expected to
+cause, after the protocol's cut. A pool with huge volume and a wild price can rank below a quiet one.
+
+**It catches pools while they are heating up.** Every pool is scored over 5 minutes, 10 minutes,
+1 hour, 4 hours and 24 hours. Strong at one hour but weak at twenty-four? It is
+just warming up. The reverse is fading.
+
+**It tells you when to leave.** Most tools help you get in. riffle also alerts you when a pool stops
+qualifying, and when the price leaves your range and your position stops earning.
+
+**It checks the token first.** A pool does not qualify if someone can still mint more of the token or
+freeze your balance. USDC and USDT are the only exceptions.
+
+**It shows its work.** `/why` lists every check behind a decision, with the value it saw and the
+threshold it had to meet.
+
+**It keeps score on itself.** Picks are followed as paper positions, and `/track` reports how they
+turned out, losers included.
+
+**Your keys stay with you.** Your wallet is created on your device and encrypted with your
+passphrase. The server never sees the key.
+
+## What you can do from Telegram
+
+| Command | What you get |
+|---|---|
+| `/potential` | Pools that qualify right now |
+| `/top` | The most active pools |
+| `/volume` | Pools trading the most for their size |
+| `/pool` | One pool across all five timeframes |
+| `/why` | Every check behind a decision, passed or failed |
+| `/track` | How past picks turned out on paper (coming next) |
+| `/watch`, `/mute` | Follow a pool closely, or silence it |
+| `/positions` | Your open positions |
+| `/open`, `/add`, `/remove`, `/claim`, `/close` | A proposal to review and sign in the Mini App |
+
+The chat can never move funds. It proposes. The Mini App checks the transaction on your device,
+simulates it, and only then asks for your passphrase.
+
+## How it works
+
+```
+   every pool ──▶ screen ──▶ watch closely ──▶ rank ──▶ alert ──▶ keep score
+                 estimated   real liquidity    fees vs            on paper
+                 liquidity   measured          expected loss
+```
+
+riffle screens every pool it indexes, then measures the promising ones from their real on-chain
+liquidity. Only measured pools can trigger an alert. Some of the watch list is reserved for pools it
+has never measured, so a new one is not hidden by a bad first estimate.
+
+It is written in Rust on TimescaleDB, and reads Solana over plain RPC or a Geyser stream.
 
 ## Status
 
+riffle is experimental and still being built. There has been no official launch.
+
 | Area | State |
 |---|---|
-| Indexing, rollups, ranking | Works, covered by tests against a real database. Default thresholds are uncalibrated placeholders. |
-| Risk gate | Checks mint and freeze authority, Token-2022 extensions, pool status and age. Holder concentration and wash trading have no data source yet and are reported as unavailable. Sellability is not checked. |
-| Paper positions | Works. No track record is published. |
-| Mini App transactions | Built, verified on the device and simulated before signing. Not proven end to end with real funds. |
+| Ranking | Built, and tested against a real database. Default thresholds are uncalibrated placeholders. |
+| Token checks | Mint and freeze authority, token extensions, pool status and age. Holder concentration, wash trading and whether a token can be sold are not checked yet. |
+| Alerts and `/track` | Built and in review ([#14](https://github.com/defi0x1/riffle/pull/14), [#15](https://github.com/defi0x1/riffle/pull/15)). Not in `main` yet. |
+| Track record | Measured on paper. No results are published yet. |
+| Mini App transactions | Built and simulated before signing. Not proven end to end with real funds. |
+| Balances and profit | `/balance` and `/profit` exist, but their data is not collected yet. |
+| Venues | One bin AMM on Solana today. |
 
-## Architecture
+## Learn more
 
-```
-                    ┌──────────────┐
-   Solana ─────────▶│   indexer    │────┐
-   (RPC or Geyser)  └──────────────┘    │
-                                        ▼
-                                  ┌───────────┐      ┌──────────┐
-                                  │ Postgres  │◀────▶│  scorer  │
-                                  │ Timescale │      └──────────┘
-                                  └───────────┘
-                                    │       │
-                              ┌───────┐   ┌───────┐  unsigned tx   ┌──────────┐
-                              │  bot  │   │  api  │───────────────▶│ Mini App │ holds the key,
-                              └───────┘   └───────┘◀───────────────└──────────┘ signs on device
-                                                       signed tx
-```
-
-| Binary | Role |
-|---|---|
-| `indexer` | Streams pool state and chain events from Solana (RPC or Geyser), decodes them, writes raw and rollup tables. Computes nothing. |
-| `scorer` | Reads the raw tables, builds rollups, runs the indicator and ranking pipeline, emits signals, tracks paper positions. |
-| `bot` | Telegram front end over the tables `scorer` writes, with links into the Mini App. Decides nothing, holds no keys. |
-| `api` | HTTP backend for the Mini App: wallet registration, positions, unsigned transactions, relay of signed ones. Holds no keys. |
-| `crawler` | One-shot, operator-run backfill: walks transaction history for a pool set and range. Not started by any other binary. |
-
-That separation is deliberate: **the bot must never be the thing that decides.** Every number it
-shows was computed elsewhere, persisted with its inputs, and can be re-derived afterwards.
-
-### Two ingestion backends, one trait
-
-Ingestion sits behind a `Source` trait with two implementations, chosen by config:
-
-| | RPC polling | Yellowstone Geyser |
-|---|---|---|
-| Cost | a normal RPC plan | a streaming endpoint on top |
-| Latency | poll cadence | sub-second push |
-| Pool state, active bin, active-bin liquidity | yes | yes |
-| Swap-level detail -- signer, size, direction | no | yes |
-
-Both write the same schema, so switching is a config change and a restart. The cheap backend runs
-first; the expensive one earns its place by measurement rather than assumption. What it buys is
-swap-level data, and therefore the ability to distinguish organic flow from arbitrage.
-
-### Two-stage ranking
-
-The ranking metric needs active-bin liquidity, which needs per-bin state, which is only affordable
-for a watched subset. A system that could only rank pools it was already watching would never
-discover anything, so ranking runs in two stages:
-
-- **Screen** -- all pools, with active-bin liquidity estimated from TVL and a shape prior. Marked
-  `quality = B`. Drives which pools get promoted to the watched set.
-- **Rank** -- the watched set, with liquidity measured from real bin state. Marked `quality = A`.
-  Only this feeds signals and outcome scoring.
-
-Every row carries its quality and the bot renders it, because a ranking resting on a prior is a
-materially weaker claim than a measured one. A slice of watched-set capacity is reserved for
-never-measured pools, so a poor prior cannot permanently hide a pool from us.
-
-### Multi-timeframe by construction
-
-Each bucket stores pool **state** alongside traded **flow** -- price OHLC, TVL, active-bin
-liquidity and the volatility accumulator, next to volume, fees and trade counts. Because both
-halves are present per bucket, every indicator is computable at every timeframe rather than once
-globally.
-
-That makes the interesting comparison a single row lookup: a pool ranking high at one hour and low
-at twenty-four is heating up; the reverse is decaying. A single blended score hides that
-distinction.
-
-## Running it
-
-```sh
-cp .env.example .env          # fill in RPC_URL and DATAPI_URL
-make up                       # postgres + timescale, prometheus, grafana
-make migrate
-cargo run --bin indexer -- --config config/indexer.example.yaml
-```
-
-The API and Mini App are optional; [`miniapp/README.md`](miniapp/README.md) covers running them.
-
-Every setting is simultaneously a CLI flag, an environment variable of the same name, and a key in
-a YAML file passed with `--config`. They resolve in that order -- a flag beats an environment
-variable, which beats the file, which beats the built-in default. An unrecognised key in a config
-file is an error naming the key, not a silent no-op.
-
-`--help` on a built binary is the authoritative reference for one binary; `docs/` covers the rest:
-
-- [`docs/configuration.md`](docs/configuration.md) -- every flag and environment variable, per binary.
-- [`docs/operations.md`](docs/operations.md) -- bring-up order, health checks, alerts, recovery.
-- [`docs/architecture.md`](docs/architecture.md) -- how ingestion, tiering and scoring fit together.
-- [`docs/security.md`](docs/security.md) -- the custody model and what the backend never holds.
-
-The calibration -- thresholds, weights and priors -- lives outside this repository;
-`config/*.example.yaml` carries neutral placeholders.
-
-## Layout
-
-```
-bin/
-  indexer      ingestion workers: discovery, state, events, tiering, health
-  scorer       rollups, indicators, signals, paper positions
-  bot          Telegram commands, rendering, authorisation
-  api          HTTP backend for the Mini App
-  crawler      operator-run RPC backfill
-libraries/
-  common       config loading, worker trait, lifecycle
-  logger       tracing setup
-  metrics      prometheus registry and server
-  source       the Source trait; rpc/ and geyser/ backends
-  lb_decode    on-chain bytes to domain types
-  lb_math      formulas; the only place fee and bin maths exists
-  lb_tx        unsigned transaction builders
-  storage      schema, migrations, and every SQL query
-  engine       volatility, regime, risk gate, ranking, sizing
-miniapp/       Telegram Mini App: on-device wallet, transaction verifier
-migrations/    forward-only, numbered
-observability/ prometheus scrape config, alert rules, grafana dashboards
-tests/         end-to-end suite against a live database
-```
+- [Architecture](docs/architecture.md): how pools go from chain data to a ranking
+- [Security](docs/security.md): who holds the keys, and what the server never sees
+- [Telegram bot](docs/telegram.md): every command and alert
+- [Venues](docs/venues.md): what adding another venue takes
+- [Operations](docs/operations.md) and [configuration](docs/configuration.md): for operators
