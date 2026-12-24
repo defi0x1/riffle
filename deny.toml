@@ -30,6 +30,10 @@ ignore = [
     { id = "RUSTSEC-2024-0436", reason = "paste, via ark-ff (BN254 curve math); no fixed release upstream" },
     { id = "RUSTSEC-2024-0370", reason = "proc-macro-error, via teloxide's aquamarine (doc-comment diagram macro, dev-time only); no fixed release upstream" },
     { id = "RUSTSEC-2025-0134", reason = "rustls-pemfile, via teloxide-core's reqwest 0.11; no fixed release upstream, superseded crate not yet adopted by that dependency chain" },
+    { id = "RUSTSEC-2026-0543", reason = "chrono, direct dependency; no fixed release and no known vulnerability, moving to jiff or time touches every timestamp column" },
+    { id = "RUSTSEC-2026-0542", reason = "humantime, direct dependency for duration flags; no fixed release and no known vulnerability" },
+    { id = "RUSTSEC-2024-0449", reason = "unsafe-libyaml, via serde_yaml; dev-dependency of common only, parses this repo's own example configs" },
+    { id = "RUSTSEC-2026-0620", reason = "curve25519-dalek AVX-512 backend, via the Solana crates; 4.1.x enables that backend only on a nightly compiler and 3.x only behind the nightly simd_backend feature, this workspace builds on stable" },
 
     # --- a safe upgrade exists upstream, but landing it means bumping Cargo.lock, which is
     # outside this change's scope (deny.toml/CI only) -- tracked here instead of silently
