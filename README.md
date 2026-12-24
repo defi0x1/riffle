@@ -15,7 +15,7 @@ around the clock, messages you on Telegram when one is worth entering, and messa
 is time to leave.
 
 > **Experimental. Do not use with real funds.** There has been no external audit, and default
-> thresholds are not calibrated. See [Status](#status).
+> thresholds are not calibrated. Alerts and `/track` are landing next. See [Status](#status).
 
 ## Why riffle
 
@@ -50,7 +50,7 @@ passphrase. The server never sees the key.
 | `/volume` | Pools trading the most for their size |
 | `/pool` | One pool across all five timeframes |
 | `/why` | Every check behind a decision, passed or failed |
-| `/track` | How past picks turned out on paper |
+| `/track` | How past picks turned out on paper (coming next) |
 | `/watch`, `/mute` | Follow a pool closely, or silence it |
 | `/positions` | Your open positions |
 | `/open`, `/add`, `/remove`, `/claim`, `/close` | A proposal to review and sign in the Mini App |
@@ -76,8 +76,9 @@ It is written in Rust on TimescaleDB, and reads Solana over plain RPC or a Geyse
 
 | Area | State |
 |---|---|
-| Ranking and alerts | Built, and tested against a real database. Default thresholds are uncalibrated placeholders. |
+| Ranking | Built, and tested against a real database. Default thresholds are uncalibrated placeholders. |
 | Token checks | Mint and freeze authority, token extensions, pool status and age. Holder concentration, wash trading and whether a token can be sold are not checked yet. |
+| Alerts and `/track` | Built and in review ([#14](https://github.com/defi0x1/riffle/pull/14), [#15](https://github.com/defi0x1/riffle/pull/15)). Not in `main` yet. |
 | Track record | Measured on paper. No results are published yet. |
 | Mini App transactions | Built and simulated before signing. Not proven end to end with real funds. |
 | Balances and profit | `/balance` and `/profit` exist, but their data is not collected yet. |
