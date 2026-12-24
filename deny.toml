@@ -1,6 +1,6 @@
 # cargo-deny configuration. Run locally with `cargo deny check`; CI runs the same command
-# split into two steps (see .github/workflows/ci.yml) so a license surprise warns without
-# blocking a merge, while an advisory always blocks one.
+# split into two steps (see .github/workflows/dependencies.yml) so a license surprise only warns, while an
+# advisory fails the run.
 #
 # https://embarkstudios.github.io/cargo-deny/ for the full config reference.
 

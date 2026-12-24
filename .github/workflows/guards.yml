@@ -1,0 +1,49 @@
+name: Guards
+
+# Quick checks that run on every change, docs included. Each step still runs when an earlier one
+# fails, so one push shows every problem.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # A new push to a pull request makes its older run pointless. Runs on main always finish.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  guards:
+    runs-on: ubuntu-latest
+    steps:
+      # gitleaks scans history, not just the current tree, so a secret that was committed and
+      # later removed still fails.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install Rust toolchain
+        run: rustup show
+
+      - name: Format check
+        run: cargo fmt --check
+
+      # Keeps "the backend never holds a key" a checked property. See docs/security.md.
+      - name: Keyless-backend guard
+        if: ${{ !cancelled() }}
+        run: sh scripts/keyless-guard.sh
+
+      # Pinned release binary rather than a third-party Action, with a checked sha256 --
+      # avoids depending on the gitleaks Action's own licensing terms for a private repo, and
+      # avoids trusting whatever the download happens to serve on the day CI runs.
+      - name: Install gitleaks
+        if: ${{ !cancelled() }}
+        run: |
+          curl -sSL -o gitleaks.tar.gz https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf gitleaks.tar.gz gitleaks
+          sudo mv gitleaks /usr/local/bin/gitleaks
+
+      - name: Secret scan
+        if: ${{ !cancelled() }}
+        run: gitleaks detect --source . --config .gitleaks.toml -v
