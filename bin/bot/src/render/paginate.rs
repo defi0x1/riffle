@@ -21,7 +21,7 @@ pub fn paginate(text: &str, limit: usize) -> Vec<String> {
     let mut pages = pack_lines(text, reserved_limit);
     let total = pages.len();
     for (i, page) in pages.iter_mut().enumerate() {
-        page.push_str(&format!("\n\n_(continued {}/{total})_", i + 1));
+        page.push_str(&format!("\n\n_\\(continued {}/{total}\\)_", i + 1));
     }
     pages
 }
@@ -133,7 +133,7 @@ mod tests {
         let pages = paginate(&escaped_run, MESSAGE_LIMIT);
         assert!(pages.len() > 1);
         for page in &pages {
-            let body = page.split("\n\n_(continued").next().unwrap_or(page);
+            let body = page.split("\n\n_\\(continued").next().unwrap_or(page);
             // An odd number of trailing backslashes means the last one is dangling --
             // it opened an escape pair that got cut off from its character.
             let trailing_backslashes = body.chars().rev().take_while(|&c| c == '\\').count();
@@ -157,7 +157,7 @@ mod tests {
 
         let mut reconstructed = String::new();
         for (i, page) in pages.iter().enumerate() {
-            let body = page.split("\n\n_(continued").next().unwrap_or(page);
+            let body = page.split("\n\n_\\(continued").next().unwrap_or(page);
             if i > 0 {
                 reconstructed.push('\n');
             }

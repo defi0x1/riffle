@@ -31,6 +31,18 @@ fn plain(text: &str) -> String {
     escape_markdown_v2(text)
 }
 
+// Fixed wording around already-escaped parts. A bare `format!` would leave a `.` or `(` in the
+// wording unescaped, and Telegram rejects the whole message for one of those.
+fn fill(template: &str, parts: &[String]) -> String {
+    let mut wording = template.split("{}").map(escape_markdown_v2);
+    let mut out = wording.next().unwrap_or_default();
+    for (part, text) in parts.iter().zip(wording) {
+        out.push_str(part);
+        out.push_str(&text);
+    }
+    out
+}
+
 fn fmt_f64(v: Option<f64>, decimals: usize) -> String {
     match v {
         Some(v) => format!("{v:.decimals$}"),
@@ -84,7 +96,7 @@ pub fn render_internal_error() -> String {
 }
 
 pub fn render_not_found(address: &str) -> String {
-    format!("no pool found at {}.", code(address))
+    fill("no pool found at {}.", &[code(address)])
 }
 
 // Ranked by the reproduced venue activity score, not gate-filtered -- this is "what is
@@ -102,14 +114,16 @@ pub fn render_top(rows: &[PoolRanking], tf: Timeframe) -> String {
     }
 
     for (i, row) in rows.iter().enumerate() {
-        out.push_str(&format!(
+        out.push_str(&fill(
             "{}. {}\n   top_score {}  r_org {}  fee/tvl {}  [{}]\n",
-            i + 1,
-            pair(&row.token_x, &row.token_y),
-            code(&fmt_f64(row.top_score, 3)),
-            code(&fmt_f64(row.r_org, 2)),
-            code(&fmt_f64(row.fee_tvl, 4)),
-            plain(quality_label(&row.quality)),
+            &[
+                (i + 1).to_string(),
+                pair(&row.token_x, &row.token_y),
+                code(&fmt_f64(row.top_score, 3)),
+                code(&fmt_f64(row.r_org, 2)),
+                code(&fmt_f64(row.fee_tvl, 4)),
+                plain(quality_label(&row.quality)),
+            ],
         ));
         out.push_str(&format!("   {}\n", code(&row.pool_address)));
     }
@@ -132,13 +146,15 @@ pub fn render_volume(rows: &[VolumeRanking], tf: Timeframe) -> String {
     }
 
     for (i, row) in rows.iter().enumerate() {
-        out.push_str(&format!(
+        out.push_str(&fill(
             "{}. {}\n   volume {}  change vs previous bucket {}  [{}]\n",
-            i + 1,
-            pair(&row.token_x, &row.token_y),
-            code(&fmt_opt(row.volume_usd)),
-            code(&fmt_f64(row.vol_change, 3)),
-            plain(quality_label(&row.quality)),
+            &[
+                (i + 1).to_string(),
+                pair(&row.token_x, &row.token_y),
+                code(&fmt_opt(row.volume_usd)),
+                code(&fmt_f64(row.vol_change, 3)),
+                plain(quality_label(&row.quality)),
+            ],
         ));
         out.push_str(&format!("   {}\n", code(&row.pool_address)));
     }
@@ -167,16 +183,18 @@ pub fn render_potential(rows: &[(PoolRanking, bool)], tf: Timeframe, min_r_org: 
 
     for (i, (row, muted)) in rows.iter().enumerate() {
         let muted_tag = if *muted { "  [MUTED]" } else { "" };
-        out.push_str(&format!(
+        out.push_str(&fill(
             "{}. {}\n   r_org {} >= {} (breakeven {})  fee/tvl {}  [{}]{}\n",
-            i + 1,
-            pair(&row.token_x, &row.token_y),
-            code(&fmt_f64(row.r_org, 2)),
-            code(&format!("{min_r_org:.2}")),
-            code("1.0"),
-            code(&fmt_f64(row.fee_tvl, 4)),
-            plain(quality_label(&row.quality)),
-            plain(muted_tag),
+            &[
+                (i + 1).to_string(),
+                pair(&row.token_x, &row.token_y),
+                code(&fmt_f64(row.r_org, 2)),
+                code(&format!("{min_r_org:.2}")),
+                code("1.0"),
+                code(&fmt_f64(row.fee_tvl, 4)),
+                plain(quality_label(&row.quality)),
+                plain(muted_tag),
+            ],
         ));
         out.push_str(&format!("   {}\n", code(&row.pool_address)));
     }
@@ -192,17 +210,19 @@ pub fn render_pool_detail(detail: &PoolDetail) -> String {
         "universe"
     };
 
-    let summary = format!(
+    let summary = fill(
         "{}  bin_step {}  base fee {} bps  tier {}  tvl {}",
-        pair(&p.token_x, &p.token_y),
-        code(&p.bin_step.to_string()),
-        code(&p.base_fee_bps.to_string()),
-        code(tier_label),
-        code(
-            &p.tvl_usd
-                .map(|v| v.to_string())
-                .unwrap_or_else(|| "n/a".to_string())
-        ),
+        &[
+            pair(&p.token_x, &p.token_y),
+            code(&p.bin_step.to_string()),
+            code(&p.base_fee_bps.to_string()),
+            code(tier_label),
+            code(
+                &p.tvl_usd
+                    .map(|v| v.to_string())
+                    .unwrap_or_else(|| "n/a".to_string()),
+            ),
+        ],
     );
     let mut out = format!(
         "{}\n{}\n{}\n\n",
@@ -227,14 +247,16 @@ pub fn render_pool_detail(detail: &PoolDetail) -> String {
 fn render_indicator_line(label: &str, row: &Option<IndicatorRow>) -> String {
     match row {
         None => format!("{}: no data yet\n", bold(label)),
-        Some(r) => format!(
+        Some(r) => fill(
             "{} [{}]: r_org {}  fee/tvl {}  vol/tvl {}  regime {}\n",
-            bold(label),
-            plain(quality_label(&r.quality)),
-            code(&fmt_f64(r.r_org, 2)),
-            code(&fmt_f64(r.fee_tvl, 4)),
-            code(&fmt_f64(r.vol_tvl, 4)),
-            code(r.regime.as_deref().unwrap_or("n/a")),
+            &[
+                bold(label),
+                plain(quality_label(&r.quality)),
+                code(&fmt_f64(r.r_org, 2)),
+                code(&fmt_f64(r.fee_tvl, 4)),
+                code(&fmt_f64(r.vol_tvl, 4)),
+                code(r.regime.as_deref().unwrap_or("n/a")),
+            ],
         ),
     }
 }
@@ -293,40 +315,42 @@ fn render_rationale_line(item: &RationaleItem) -> String {
 }
 
 pub fn render_watch_promoted(address: &str) -> String {
-    format!(
+    fill(
         "{} is now watched (tier-1, measured indicators from the next tick).",
-        code(address)
+        &[code(address)],
     )
 }
 
 pub fn render_watch_already_watched(address: &str) -> String {
-    format!("{} is already watched.", code(address))
+    fill("{} is already watched.", &[code(address)])
 }
 
 pub fn render_watch_not_watched(address: &str) -> String {
-    format!(
+    fill(
         "{} is not currently watched (nothing to release).",
-        code(address)
+        &[code(address)],
     )
 }
 
 pub fn render_watch_released(address: &str) -> String {
-    format!("{} released back to screening-only.", code(address))
+    fill("{} released back to screening-only.", &[code(address)])
 }
 
 pub fn render_watch_exempt(address: &str) -> String {
-    format!(
+    fill(
         "{} has an open paper position and stays watched until it closes -- releasing it now \
          would corrupt the measurement in progress.",
-        code(address)
+        &[code(address)],
     )
 }
 
 pub fn render_mute(address: &str, until: DateTime<Utc>) -> String {
-    format!(
+    fill(
         "{} muted until {} UTC.",
-        code(address),
-        code(&until.format("%Y-%m-%d %H:%M").to_string()),
+        &[
+            code(address),
+            code(&until.format("%Y-%m-%d %H:%M").to_string()),
+        ],
     )
 }
 
@@ -340,10 +364,12 @@ pub fn render_status(
     let mut out = format!("{}\n\n", bold("Status"));
 
     match config {
-        Some(c) => out.push_str(&format!(
+        Some(c) => out.push_str(&fill(
             "config: {} (as of {})\n",
-            code(&c.config_hash),
-            code(&c.ts.format("%Y-%m-%d %H:%M:%S").to_string()),
+            &[
+                code(&c.config_hash),
+                code(&c.ts.format("%Y-%m-%d %H:%M:%S").to_string()),
+            ],
         )),
         None => out.push_str(&plain("config: no signals recorded yet.\n")),
     }
@@ -359,14 +385,16 @@ pub fn render_status(
     }
 
     for row in ingest {
-        out.push_str(&format!(
+        out.push_str(&fill(
             "{}: last_slot {}  slot_gap {}  decode_errors {}  write_latency {} ms  at {}\n",
-            plain(&row.source),
-            code(&fmt_i64(row.last_slot)),
-            code(&fmt_i64(row.slot_gap)),
-            code(&fmt_i32(row.decode_errors)),
-            code(&fmt_i32(row.write_latency_ms)),
-            code(&row.ts.format("%Y-%m-%d %H:%M:%S").to_string()),
+            &[
+                plain(&row.source),
+                code(&fmt_i64(row.last_slot)),
+                code(&fmt_i64(row.slot_gap)),
+                code(&fmt_i32(row.decode_errors)),
+                code(&fmt_i32(row.write_latency_ms)),
+                code(&row.ts.format("%Y-%m-%d %H:%M:%S").to_string()),
+            ],
         ));
     }
 
@@ -641,16 +669,20 @@ pub fn render_open_proposal(
         pair(&pool.token_x, &pool.token_y),
         code(&pool.pool_address),
     );
-    out.push_str(&format!(
+    out.push_str(&fill(
         "bin range {} (width {})\n",
-        code(&format!("{lower_bin_id} - {upper_bin_id}")),
-        code(&width.to_string()),
+        &[
+            code(&format!("{lower_bin_id} - {upper_bin_id}")),
+            code(&width.to_string()),
+        ],
     ));
-    out.push_str(&format!(
+    out.push_str(&fill(
         "price range {} - {} {}\n",
-        code(&fmt_f64(price_lower, 6)),
-        code(&fmt_f64(price_upper, 6)),
-        plain("(token_y per token_x, raw pool units -- not decimal-adjusted or priced in USD)"),
+        &[
+            code(&fmt_f64(price_lower, 6)),
+            code(&fmt_f64(price_upper, 6)),
+            plain("(token_y per token_x, raw pool units -- not decimal-adjusted or priced in USD)"),
+        ],
     ));
     out.push_str(&format!("strategy {}\n\n", code("SpotBalanced")));
     out.push_str(&plain(
@@ -1080,5 +1112,239 @@ mod tests {
         );
         assert!(!out.contains("12345"));
         assert!(out.to_lowercase().contains("different telegram account"));
+    }
+
+    // Telegram's own rule: outside a code span every one of these is escaped, except the `*`
+    // and `_` pairs that open and close an entity. Anything else fails the whole message.
+    pub(super) fn assert_telegram_accepts(message: &str) {
+        let (mut in_code, mut open) = (false, Vec::new());
+        let mut chars = message.chars();
+        while let Some(c) = chars.next() {
+            match c {
+                '\\' => {
+                    chars.next().expect("a trailing backslash escapes nothing");
+                }
+                '`' => in_code = !in_code,
+                _ if in_code => {}
+                '*' | '_' => match open.last() {
+                    Some(last) if *last == c => {
+                        open.pop();
+                    }
+                    _ => open.push(c),
+                },
+                _ => assert!(
+                    !"[]()~>#+-=|{}.!".contains(c),
+                    "unescaped {c:?} in:\n{message}"
+                ),
+            }
+        }
+        assert!(
+            !in_code && open.is_empty(),
+            "unclosed entity in:\n{message}"
+        );
+    }
+
+    fn sample_ranking() -> PoolRanking {
+        PoolRanking {
+            pool_address: "pool_addr_1".to_string(),
+            venue: storage::types::venue::BIN_AMM,
+            token_x: "SOL".to_string(),
+            token_y: "USDC".to_string(),
+            tvl_usd: Some(Decimal::new(100_000, 0)),
+            tier: tier::WATCHED,
+            bucket_start: Utc::now(),
+            quality: quality::MEASURED.to_string(),
+            regime: Some("V1".to_string()),
+            r_org: Some(1.42),
+            top_score: Some(-0.5),
+            vol_tvl: Some(0.8),
+            fee_tvl: Some(0.0012),
+        }
+    }
+
+    fn sample_signal() -> SignalWithRationale {
+        SignalWithRationale {
+            id: uuid::Uuid::nil(),
+            ts: Utc::now(),
+            pool_address: "pool_addr_1".to_string(),
+            venue: storage::types::venue::BIN_AMM,
+            timeframe: "1h".to_string(),
+            kind: "GATE_FAIL".to_string(),
+            regime: None,
+            items: vec![RationaleItem {
+                signal_id: uuid::Uuid::nil(),
+                seq: 0,
+                venue: storage::types::venue::BIN_AMM,
+                signal: "r_org_min (v1)".to_string(),
+                observed: Some("-0.8".to_string()),
+                cmp: Some(">=".to_string()),
+                threshold: Some("1.0".to_string()),
+                passed: false,
+                note: Some("not measured - no source.".to_string()),
+            }],
+        }
+    }
+
+    #[test]
+    fn test_every_message_is_valid_telegram_markdown() {
+        let summary = sample_pool_summary();
+        let position = sample_position();
+        let named = Some(("SOL", "USDC"));
+        let valuation = PositionValuationRow {
+            ts: Utc::now(),
+            price_x_usd: Some(Decimal::new(1505, 1)),
+            price_y_usd: Some(Decimal::ONE),
+            amount_x: None,
+            amount_y: None,
+            fees_x_uncollected: Some(Decimal::new(1, 3)),
+            fees_y_uncollected: None,
+            value_usd: Some(Decimal::new(99_950, 2)),
+            hold_value_usd: Some(Decimal::new(1_000, 0)),
+            in_range: Some(false),
+        };
+        let val = Some(&valuation);
+        let detail = PoolDetail {
+            pool: sample_pool_summary(),
+            m5: None,
+            m10: None,
+            h1: Some(IndicatorRow {
+                pool_address: "pool_addr_1".to_string(),
+                venue: storage::types::venue::BIN_AMM,
+                bucket_start: Utc::now(),
+                quality: quality::ESTIMATED.to_string(),
+                regime: Some("V1".to_string()),
+                vol_change: None,
+                fee_change: None,
+                tvl_change: None,
+                price_change: None,
+                active_tvl_change: None,
+                holders_change: None,
+                vol_tvl: Some(0.4),
+                fee_tvl: Some(0.001),
+                fee_active_tvl: None,
+                tau_a: None,
+                sigma_gk: None,
+                sigma_fast: None,
+                sigma_slow: None,
+                sigma_d: None,
+                sigma_jump: None,
+                f_hat: None,
+                phi_org: None,
+                phi_mech: None,
+                phi_time: None,
+                phi_size: None,
+                r_gross: None,
+                r_org: Some(-1.2),
+                y_fee: None,
+                top_score: None,
+            }),
+            h4: None,
+            h24: None,
+        };
+        let volume = VolumeRanking {
+            pool_address: "pool_addr_1".to_string(),
+            venue: storage::types::venue::BIN_AMM,
+            token_x: "SOL".to_string(),
+            token_y: "USDC".to_string(),
+            tvl_usd: None,
+            tier: tier::WATCHED,
+            bucket_start: Utc::now(),
+            quality: "?".to_string(),
+            volume_usd: Some(Decimal::new(12_345, 1)),
+            vol_change: Some(-0.25),
+        };
+        let health = IngestHealthStatus {
+            source: "rpc_state".to_string(),
+            ts: Utc::now(),
+            last_slot: Some(1),
+            slot_gap: None,
+            messages: None,
+            decode_errors: Some(0),
+            write_latency_ms: Some(3),
+        };
+        let config = LatestConfig {
+            config_hash: "a1b2-c3".to_string(),
+            ts: Utc::now(),
+        };
+        let wallet = WalletRow {
+            pubkey: "wallet_addr_1".to_string(),
+            label: Some("main (cold)".to_string()),
+            registered_at: Utc::now(),
+        };
+        let balance = WalletBalanceRow {
+            mint: "mint_1".to_string(),
+            amount: Decimal::new(15, 1),
+            value_usd: None,
+            price_usd: None,
+        };
+        let signal = sample_signal();
+        let clap_error = crate::cli::parse_command("/pool").unwrap_err();
+        let d = Decimal::new(12_345, 1);
+
+        let messages = [
+            render_refusal(),
+            render_parse_error(&clap_error),
+            render_internal_error(),
+            render_not_found("addr"),
+            render_top(&[], Timeframe::M5),
+            render_top(&[sample_ranking()], Timeframe::M5),
+            render_volume(&[], Timeframe::H1),
+            render_volume(&[volume], Timeframe::H1),
+            render_potential(&[], Timeframe::H1, 1.0),
+            render_potential(
+                &[(sample_ranking(), true), (sample_ranking(), false)],
+                Timeframe::H1,
+                1.0,
+            ),
+            render_pool_detail(&detail),
+            render_why("addr", None),
+            render_why("addr", Some(&signal)),
+            render_watch_promoted("addr"),
+            render_watch_already_watched("addr"),
+            render_watch_not_watched("addr"),
+            render_watch_released("addr"),
+            render_watch_exempt("addr"),
+            render_mute("addr", Utc::now()),
+            render_status(&[], 0, None),
+            render_status(&[health], 3, Some(&config)),
+            render_key_material_refusal(),
+            render_needs_telegram_user(),
+            render_wallet_invalid_pubkey(),
+            render_wallet_registered("addr", &RegisterWalletOutcome::Registered),
+            render_wallet_registered("addr", &RegisterWalletOutcome::AlreadyOwnedByCaller),
+            render_wallet_list(&[]),
+            render_wallet_not_owned("addr"),
+            render_wallets_need_selection(std::slice::from_ref(&wallet), "/balance addr"),
+            render_wallet_list(&[wallet]),
+            render_balance("addr", &[]),
+            render_balance("addr", &[balance]),
+            render_positions(&[]),
+            render_positions(&[(sample_position(), Some(("SOL".into(), "USDC".into())))]),
+            render_position_not_found("addr"),
+            render_position_not_owned("addr"),
+            render_position_closed("addr"),
+            render_open_no_active_bin("addr"),
+            render_open_bin_range_invalid("addr", -5, 5),
+            render_open_proposal(&summary, -35, 34, 70, Some(0.99), None),
+            render_profit(&position, named, d, d, val),
+            render_add_refused_gate("addr", None),
+            render_add_refused_gate("addr", Some(&signal)),
+            render_add_refused_cap("addr", d, d),
+            render_add_invalid_amount(),
+            render_add_proposal(&position, None, d, d, val),
+            render_remove_proposal(&position, named, 25, None),
+            render_claim_proposal(&position, named, val),
+            render_close_proposal(&position, named, val),
+        ];
+        for message in messages {
+            for page in paginate(&message, 600) {
+                assert_telegram_accepts(&page);
+            }
+        }
+    }
+
+    #[test]
+    fn test_fill_escapes_the_wording_and_leaves_the_parts_alone() {
+        assert_eq!(fill("a.b {} (c)", &[code("x.y")]), "a\\.b `x.y` \\(c\\)");
     }
 }
