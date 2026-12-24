@@ -1,7 +1,7 @@
 //! The five build-tx handlers: open, add, remove, claim, close. Each one authenticates,
 //! resolves the caller's own wallet, validates and risk-gates the request, reads live chain
 //! state, builds unsigned instructions via `lb_tx`, compiles and simulates the transaction,
-//! and records a transaction_intent before returning -- matching items 2 and 3 of this task.
+//! and records a transaction_intent before returning.
 //!
 //! Only `open-position` and `add-liquidity` pass through the pool risk gate
 //! (`risk::pool_risk_gate`): those are the two actions that put new capital at risk in a pool.

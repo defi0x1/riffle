@@ -13,7 +13,7 @@ below for the mechanisms that make that true rather than just asserted.
 - [KDF and cipher parameters](#kdf-and-cipher-parameters)
 - [The transaction verifier](#the-transaction-verifier)
 - [What the backend never gets](#what-the-backend-never-gets)
-- [HTTP contract expected from the backend](#http-contract-expected-from-the-backend)
+- [HTTP contract](#http-contract)
 - [Dependencies, and why each one is here](#dependencies-and-why-each-one-is-here)
 - [Storage and recovery](#storage-and-recovery)
 - [Local development against Telegram](#local-development-against-telegram)
@@ -189,10 +189,9 @@ Enforced structurally, not just documented:
   token, which this app never has) and checking `auth_date` freshness is assumed to be the actual
   authentication boundary -- see the HTTP contract's `X-Telegram-Init-Data` note.
 
-## HTTP contract expected from the backend
+## HTTP contract
 
-Nothing on the backend exists yet. This is the interface it is expected to be built against --
-see `src/api/types.ts` and `src/api/client.ts` for the exact TypeScript shapes.
+`bin/api` implements this contract. See `src/api/types.ts` and `src/api/client.ts` for the exact TypeScript shapes.
 
 Every request carries the raw Telegram launch payload as a header, never in the body:
 

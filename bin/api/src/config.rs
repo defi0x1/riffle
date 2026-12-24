@@ -15,7 +15,7 @@ pub mod defaults {
     /// build time. This is advisory, not a security control -- the miniapp's own README
     /// explains why a keyless backend cannot enforce a real spending cap (it never holds a key
     /// capable of refusing to *sign*) -- but it is still a real refusal before a transaction is
-    /// ever built, which is what this task asks for.
+    /// ever built.
     pub const MAX_AMOUNT_RAW: u64 = 1_000_000_000_000;
 
     pub const COMPUTE_UNIT_LIMIT: u32 = 400_000;

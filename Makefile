@@ -1,11 +1,11 @@
 .PHONY: lint test build up down migrate fmt provenance validate-onchain
 
 lint:
-	@cargo clippy --all-targets --all-features -- -D warnings
+	@cargo clippy --workspace --all-targets -- -D warnings
 	@cargo fmt --check
 
 test:
-	@cargo test --all-targets --all-features
+	@cargo test --workspace
 
 build:
 	@cargo build --release

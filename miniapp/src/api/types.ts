@@ -1,8 +1,7 @@
 /**
- * The HTTP contract this app expects from the backend. Nothing on the backend exists yet --
- * these types are the interface the backend is expected to be built against, not a description
- * of something already running. See README.md for the full endpoint list, the idempotency and
- * expiry rules, and why every one of these shapes has no field capable of carrying key material.
+ * The HTTP contract between this app and `bin/api`. See README.md for the full endpoint list, the
+ * idempotency and expiry rules, and why every one of these shapes has no field capable of
+ * carrying key material.
  */
 
 export interface RegisterWalletRequest {

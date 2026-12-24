@@ -11,7 +11,7 @@ use crate::{rpc_ext, tx_build, wallet_resolve};
 /// Open positions for the caller's own wallet. The miniapp contract also asks for "recently
 /// closed" positions in the same response -- the storage layer exposes no query for that (only
 /// `open_positions_for_wallet`, filtered to `closed_at IS NULL`, and `position_by_address` for a
-/// single known address), so this list is open positions only. See the report on this task.
+/// single known address), so this list is open positions only.
 pub async fn positions(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -60,7 +60,7 @@ pub async fn positions(
     Ok(Json(PositionsResponse { positions }))
 }
 
-/// Not part of the miniapp's documented contract -- see the report on this task. Profit is
+/// Not part of the miniapp's documented contract. Profit is
 /// derived strictly from `position_cash_flows` and `position_valuations`, the definition the
 /// storage layer's own migration comments already establish (0031: "Profit is never stored as a
 /// bare number anywhere in this schema; it is always computed from these rows plus a

@@ -1,11 +1,11 @@
 # Architecture
 
-This document describes the system as it exists in the source tree today: four binaries, six
-shared libraries, and a Postgres/TimescaleDB schema that is the only channel between them. It does
+This document describes the system as it exists in the source tree today: five binaries, nine
+shared libraries, a Telegram Mini App, and a Postgres/TimescaleDB schema that is the only channel between them. It does
 not describe intent or roadmap beyond what the code already expresses through an unused trait
 variant or an empty table column -- those are called out explicitly, not implied.
 
-## The four binaries
+## The five binaries
 
 ```
                     ┌──────────────┐
@@ -18,13 +18,15 @@ variant or an empty table column -- those are called out explicitly, not implied
                                   └───────────┘
                                         │
                                   ┌───────────┐
-                                  │    bot    │  Telegram, read-only
+                                  │ bot, api  │  Telegram and the Mini App
                                   └───────────┘
 ```
 
 `indexer` streams chain state and decodes it into rows; it computes nothing. `scorer` reads those
 rows, builds rollups, evaluates every indicator, and writes each decision with the inputs that
-produced it. `bot` reads and renders; it decides nothing and holds no keys. `crawler` is a fourth,
+produced it. `bot` reads and renders; it decides nothing and holds no keys. `api`
+serves the Mini App: it builds unsigned transactions, relays signed ones and records confirmed
+positions, also without keys (see [`docs/security.md`](security.md)). `crawler` is a
 different shape entirely: a one-shot, operator-run backfill tool, not a long-running worker and not
 started by any other binary. It walks `getSignaturesForAddress` backward over a chosen pool set and
 slot/time range, decodes each in-range transaction's swap and liquidity events, and writes them into
@@ -41,7 +43,7 @@ Every binary that touches the database (`indexer`, `scorer`, `crawler`) calls
 lock, so more than one of them racing to migrate a fresh database at once is safe -- each blocks
 until the others finish. `bot` does not run migrations; it only connects.
 
-All three long-running binaries share one lifecycle shape: a set of `Worker` tasks run concurrently
+The `indexer`, `scorer` and `bot` binaries share one lifecycle shape: a set of `Worker` tasks run concurrently
 under one `tokio::JoinSet`, and **the first one to exit, for any reason, tears the rest down**. A
 tick that fails is caught, logged, and retried on the next interval -- that is normal operation.
 A worker that returns `Err` from `run()`, or panics, is not -- it ends the process. There is no
@@ -56,7 +58,8 @@ pub trait Source: Send + Sync {
     async fn discover_pools(&self) -> Result<Vec<PoolMeta>>;
     fn state_stream(&self, watched: WatchSet) -> BoxStream<'_, StateUpdate>;
     fn event_stream(&self, filter: EventFilter) -> BoxStream<'_, ChainEvent>;
-    async fn flow_metrics(&self, pools: &[Pubkey]) -> Result<Option<Vec<FlowMetrics>>>;
+    async fn flow_metrics(&self, pools: &[Pubkey]) -> Result<Vec<FlowMetrics>>;
+    async fn mint_accounts(&self, mints: &[Pubkey]) -> Result<Vec<MintInfo>>;
 }
 ```
 
@@ -78,8 +81,8 @@ never has anything to flush, which is why swap-level detail is a Geyser-only cap
 a "worse on RPC" one. What RPC buys instead is **the datapi client**: the market-data API
 supplies tier-0 volume/fee/TVL figures the RPC backend cannot derive itself (there is no cheap way
 to reconstruct 24h volume from account polling alone), at whatever page size and refresh cadence
-the API tolerates. Geyser draws no flow metrics from datapi at all -- it derives them from its own
-decoded swap stream.
+the API tolerates. The Geyser backend uses the same client and the same RPC mint reads, and adds its
+own decoded swap stream on top.
 
 Both backends read and write through the same account-batching discipline. `getMultipleAccounts`
 caps at 100 keys; a naive chunker would read a pool's `LbPair` in one batch and its bin arrays in
@@ -312,7 +315,7 @@ rather than a crash:
 - **TVL is not derived from token reserves today.** `StateWorker` fetches a pool's `LbPair` and its
   bin arrays, not its underlying token reserve accounts, so `reserve_x_raw`/`reserve_y_raw` and
   `tvl_usd` on `pool_snapshots` are always empty from the indexer's own state reads; TVL comes from
-  the datapi client on the RPC backend, and has no source at all on the Geyser backend today.
+  the datapi client on both backends, stored in `pool_flow_snapshots`.
 - **Swap and liquidity-event rows carry a synthetic key, not a real transaction signature, on
   either live ingestion backend.** `ChainEvent`, the domain type both backends produce, has no
   signature field -- so even Geyser's real per-swap detail (signer, size, direction) is stored
@@ -330,9 +333,8 @@ Three seams exist because three specific changes were designed for. Everything e
   `watch_set`, `paper_position_lifecycle` and `rollup_source` join a bin AMM satellite table
   unconditionally, so today they only ever return bin AMM pools regardless of the `venue` argument
   some of them take. See [`docs/venues.md`](venues.md) for the specifics.
-- **A second consumer** -- all SQL lives in `libraries/storage`; `bot` contains none. A second
-  reader (an HTTP API) is a serialisation layer over functions that already exist and are already
-  tested, enforced by CI grepping the rest of the tree for direct `sqlx::query` use.
+- **A second consumer** -- all SQL lives in `libraries/storage`; `bot` and `api` contain none
+  outside their tests, enforced by CI grepping the rest of the tree for direct `sqlx::query` use.
 - **A second ingestion source** -- the `Source` trait, covered above.
 
 Deliberately absent: a plugin registry, a database abstraction layer, a message broker between
@@ -340,17 +342,16 @@ processes, and multi-chain generics.
 
 ## What is not built yet
 
-Documented here rather than implied by silence, since the task was to describe the system as it
-actually is:
+Documented here rather than implied by silence:
 
 - `crawler` recovers swap/liquidity-event flow, not pool state -- a gap in `pool_snapshots`,
   `lb_pool_state`, `bin_states` or `active_bin_snapshots` during an outage has no recovery path
   today, since reconstructing account state as of a past slot needs an archival RPC node. Filling
   the raw event tables also does not retroactively fix a `pool_metrics`/`indicators` rollup gap for
   the same window -- `RollupWorker` never revisits a bucket once its tick has moved past it.
-- Two risk-gate checks (sellability, copycat-ticker detection) and several of the wash-trading and
-  Token-2022 risk-gate inputs are not measured; the pipeline runs with neutral pass-through values
-  for them rather than failing closed or leaving the gate unimplemented.
+- Two risk-gate checks (sellability, copycat-ticker detection) and the holder and
+  wash-trading risk-gate inputs are not measured. They are recorded as unavailable and do not fail
+  the gate. A mint that has not been read does.
 - The paper-position outcome worker runs two horizons (24h, 72h), not a third longer one referenced
   in nearby comments.
 - Fee-parameter change detection is a diff between consecutive polled reads, not a decoded event --

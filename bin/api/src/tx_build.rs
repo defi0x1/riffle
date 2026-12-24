@@ -8,8 +8,8 @@
 //! always gets back the *first* row's data regardless of what this service just built. So every
 //! handler here always builds a full candidate (parses, risk-gates, decodes live chain state,
 //! compiles, simulates) and then asks Postgres which row is authoritative -- trading a wasted
-//! RPC round trip on a retry for never needing a separate check-then-act read path, the same
-//! philosophy the task asks for on the submit side.
+//! RPC round trip on a retry for never needing a separate check-then-act read path, as
+//! on the submit side.
 
 use chrono::Utc;
 use solana_sdk::pubkey::Pubkey;
@@ -30,10 +30,8 @@ pub fn parse_amount_raw(s: &str, field: &str) -> Result<u64, ApiError> {
         .map_err(|_| ApiError::BadRequest(format!("{field} is not a valid non-negative integer")))
 }
 
-/// No `queries::tokens` read path is exposed by the storage layer (only `write::tokens` exists,
-/// for the indexer's own metadata refresh) -- see this task's report for the gap. A real symbol
-/// needs off-chain token metadata this keyless service has no other reason to fetch, so this
-/// stands in with the mint's own address, shortened, until that gap is closed.
+/// Stands in for the token symbol with the start of the mint address: the storage layer has no
+/// query that reads token metadata yet.
 pub fn mint_symbol_placeholder(mint: &Pubkey) -> String {
     let s = mint.to_string();
     s.chars().take(4).collect()
@@ -60,8 +58,7 @@ pub struct IntentInsert {
 /// `params` if a prior build already claimed this key. A `CONFIRMED` prior intent short-circuits
 /// as a conflict instead: the miniapp contract's `BuildTxResponse` has no field for "here is the
 /// existing signature", so this is expressed the same way every other refusal is, through the
-/// shared `ApiErrorBody` shape the client already knows how to render (see the report on this
-/// task for why this is the one place the contract's success shape could not be honoured as-is).
+/// shared `ApiErrorBody` shape the client already knows how to render.
 pub async fn create_intent_idempotently(
     state: &AppState,
     insert: IntentInsert,
