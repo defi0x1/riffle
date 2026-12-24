@@ -392,6 +392,16 @@ mod tests {
     }
 
     #[test]
+    fn test_documented_issuer_authorities_pass_the_gate() {
+        let mut inputs = clean_inputs();
+        inputs.mint_authority_present = Some(true);
+        inputs.freeze_authority_present = Some(true);
+        assert!(!evaluate(&inputs, Regime::S, &cfg()).0.passed);
+        inputs.authorities_are_documented = true;
+        assert!(evaluate(&inputs, Regime::S, &cfg()).0.passed);
+    }
+
+    #[test]
     fn test_unread_mint_fails_the_gate_and_is_marked_unmeasured() {
         let mut inputs = clean_inputs();
         inputs.mint_authority_present = None;
