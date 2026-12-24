@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE tokens\n        SET top1_share = coalesce($2, top1_share),\n            top10_share = coalesce($3, top10_share),\n            holders_checked_at = $4\n        WHERE mint = $1\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Float8",
+        "Float8",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ab39b24871907208cf6b532495f9210cce3d0c269a2a90ce5edffb06ef302dc4"
+}

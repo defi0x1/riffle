@@ -91,7 +91,7 @@ riffle is experimental and still being built. There has been no official launch.
 | Area | State |
 |---|---|
 | Ranking | Built, and tested against a real database. Default thresholds are uncalibrated placeholders. |
-| Token checks | Mint and freeze authority, token extensions, pool status and age. Holder concentration, wash trading and whether a token can be sold are not checked yet. |
+| Token checks | Mint and freeze authority, token extensions, pool status and age. Share held by the largest wallets, when the RPC endpoint allows the lookup. Wash trading and whether a token can be sold are not checked yet. |
 | Alerts and `/track` | Built and in review ([#14](https://github.com/defi0x1/riffle/pull/14), [#15](https://github.com/defi0x1/riffle/pull/15)). Not in `main` yet. |
 | Track record | Measured on paper. No results are published yet. |
 | Mini App transactions | Built and simulated before signing. Not proven end to end with real funds. |
