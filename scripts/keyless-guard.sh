@@ -10,7 +10,7 @@
 # signing key: solana_sdk's Keypair and Signer trait, ed25519-dalek's SigningKey/SecretKey.
 # Matched case-sensitively (word-bounded) so this does not fire on the existing, legitimate
 # lowercase `signer` swap-attribution column (libraries/storage) or on prose like "the
-# position keypair is generated client-side" (libraries/dlmm_tx) -- both real, existing,
+# position keypair is generated client-side" (libraries/lb_tx) -- both real, existing,
 # harmless uses that happen to share a word with the banned type names.
 #
 # FIELD_TERMS -- the vocabulary of secret material itself -- mnemonic/BIP39 (and its sibling
@@ -33,7 +33,7 @@ FIELD_TERMS='mnemonic|bip-?39|bip-?32|slip-?10|hd.?wallet|coins-bip39|ed25519-hd
 # explaining what it's for and why it cannot leak into non-test code; do not add a directory,
 # and do not widen this to make a real finding disappear.
 #
-# libraries/dlmm_tx/tests/onchain_validation.rs: an integration test, gated on a reachable
+# libraries/lb_tx/tests/onchain_validation.rs: an integration test, gated on a reachable
 # validator/RPC endpoint and never part of the normal build, that generates a disposable,
 # throwaway keypair entirely inside the test process to sign a couple of transactions sent to
 # a local validator it also just funded via airdrop -- proving the real program accepts what
@@ -43,7 +43,7 @@ FIELD_TERMS='mnemonic|bip-?39|bip-?32|slip-?10|hd.?wallet|coins-bip39|ed25519-hd
 # device (see docs/security.md) reproduced inside a test process so the test can act as that
 # device, not a new capability added to the backend itself.
 ALLOWLIST='
-libraries/dlmm_tx/tests/onchain_validation.rs
+libraries/lb_tx/tests/onchain_validation.rs
 '
 
 SELF='scripts/keyless-guard.sh'

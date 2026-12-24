@@ -8,8 +8,8 @@ common = { workspace = true }
 logger = { workspace = true }
 metrics = { workspace = true }
 source = { workspace = true }
-dlmm_decode = { workspace = true }
-dlmm_math = { workspace = true }
+lb_decode = { workspace = true }
+lb_math = { workspace = true }
 storage = { workspace = true }
 
 solana-sdk = { workspace = true }

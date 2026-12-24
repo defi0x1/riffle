@@ -12,7 +12,7 @@ use tokio_util::sync::CancellationToken;
 use common::{Worker, tick_loop};
 use source::{Source, WatchSet};
 use storage::queries::{PoolForScoring, scoring_universe};
-use storage::write::{NewPool, upsert_dlmm_pool, upsert_pool};
+use storage::write::{NewPool, upsert_lb_pool, upsert_pool};
 
 use crate::convert::{PoolMetadata, pool_rows, unix_to_datetime};
 
@@ -74,7 +74,7 @@ impl DiscoveryWorker {
             };
             let (shared, params) = pool_rows(&update.pool, &state, &meta)?;
 
-            upsert_dlmm_pool(&self.pool, &shared, &params)
+            upsert_lb_pool(&self.pool, &shared, &params)
                 .await
                 .wrap_err_with(|| format!("Onboarding pool {}", update.pool))?;
 
@@ -146,7 +146,7 @@ impl DiscoveryWorker {
     }
 
     async fn tick(&self) -> eyre::Result<()> {
-        let existing_rows = scoring_universe(&self.pool, storage::types::venue::DLMM)
+        let existing_rows = scoring_universe(&self.pool, storage::types::venue::BIN_AMM)
             .await
             .wrap_err_with(|| "Loading the known pool universe")?;
         let existing: HashMap<String, PoolForScoring> = existing_rows

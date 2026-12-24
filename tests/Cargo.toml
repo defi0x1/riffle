@@ -10,7 +10,7 @@ path = "src/lib.rs"
 [dependencies]
 storage = { workspace = true }
 engine = { workspace = true }
-dlmm_math = { workspace = true }
+lb_math = { workspace = true }
 # Not a workspace member dependency (only libraries/* are): the rollup worker's pure
 # aggregation function lives in this binary crate's lib target, and re-implementing it
 # here would test a copy of the logic rather than the logic itself.

@@ -39,7 +39,7 @@ impl RollupWorker {
         let bucket_end = floor_bucket(now, 5);
         let bucket_start = bucket_end - chrono::Duration::minutes(5);
 
-        let universe = scoring_universe(&self.pool, venue::DLMM)
+        let universe = scoring_universe(&self.pool, venue::BIN_AMM)
             .await
             .wrap_err_with(|| "Loading scoring universe for rollup")?;
         let tier1: Vec<String> = universe

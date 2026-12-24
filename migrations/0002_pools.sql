@@ -6,14 +6,14 @@
 
 CREATE TABLE pools (
     pool_address        TEXT PRIMARY KEY,
-    -- 0 = DLMM today. No CHECK constraint: a future venue is a new value,
+    -- 0 = bin AMM today. No CHECK constraint: a future venue is a new value,
     -- not a schema change, and a CHECK here would force an ALTER on a
     -- populated table the day a second venue is added.
     venue               SMALLINT NOT NULL,
     token_x             TEXT NOT NULL,
     token_y             TEXT NOT NULL,
     -- Normalised current base fee rate. Every venue has one, even though how
-    -- it is derived differs (DLMM: bin_step x base_factor; DAMM v2: its own
+    -- it is derived differs (bin AMM: bin_step x base_factor; ranged AMM: its own
     -- fee scheduler). The venue-specific inputs live in the satellite table;
     -- this column is the comparable, already-reduced number.
     base_fee_bps        NUMERIC(20,6) NOT NULL,
@@ -46,10 +46,10 @@ CREATE TABLE pools (
 CREATE INDEX idx_pools_venue_tier ON pools (venue, tier);
 CREATE INDEX idx_pools_tier_tvl ON pools (tier, tvl_usd DESC);
 
--- DLMM-only parameters. StaticParameters plus the fields that drive the
--- dynamic fee. A second venue (e.g. DAMM v2) gets its own
--- `damm_pool_params` table later -- a pure CREATE TABLE.
-CREATE TABLE dlmm_pool_params (
+-- bin AMM-only parameters. StaticParameters plus the fields that drive the
+-- dynamic fee. A second venue (e.g. ranged AMM) gets its own
+-- satellite table later -- a pure CREATE TABLE.
+CREATE TABLE lb_pool_params (
     pool_address                TEXT PRIMARY KEY REFERENCES pools (pool_address),
     bin_step                    SMALLINT NOT NULL,
     base_factor                 INTEGER NOT NULL,
@@ -59,7 +59,7 @@ CREATE TABLE dlmm_pool_params (
     variable_fee_control          INTEGER NOT NULL,
     max_volatility_accumulator     INTEGER NOT NULL,
     collect_fee_mode             SMALLINT NOT NULL,
-    -- Farm rewarder mints, if any. DLMM-specific account structure; not a
+    -- Farm rewarder mints, if any. bin AMM-specific account structure; not a
     -- concept every venue shares, so it does not belong on `pools`.
     reward_mint_x                TEXT,
     reward_mint_y                TEXT

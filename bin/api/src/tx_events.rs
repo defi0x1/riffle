@@ -1,6 +1,6 @@
 //! Recovers the real on-chain amounts a confirmed remove-liquidity, add-liquidity or claim-fee
-//! transaction moved, by fetching the transaction and decoding the DLMM self-CPI events it
-//! emitted. The decode step (`dlmm_decode::decode_event` over each self-CPI inner instruction)
+//! transaction moved, by fetching the transaction and decoding the bin AMM self-CPI events it
+//! emitted. The decode step (`lb_decode::decode_event` over each self-CPI inner instruction)
 //! is the exact machinery `bin/indexer`'s event worker and `bin/crawler`'s `convert.rs` already
 //! trust for the same job -- this module only adds the "fetch one transaction by signature and
 //! pick out the event for one position" plumbing neither of those needs, since they walk many
@@ -16,7 +16,7 @@
 //!     subtract -- see `claim_fee_amounts` below for why that is the correct reading, not an
 //!     oversight.
 
-use dlmm_decode::{DecodedEvent, decode_event};
+use lb_decode::{DecodedEvent, decode_event};
 use solana_rpc_client::nonblocking::rpc_client::RpcClient;
 use solana_rpc_client_api::config::RpcTransactionConfig;
 use solana_sdk::commitment_config::CommitmentConfig;
@@ -60,11 +60,11 @@ fn account_keys(meta: &UiTransactionStatusMeta, message_keys: &[String]) -> Vec<
     keys
 }
 
-/// Every DLMM self-CPI event emitted anywhere in `tx`, in emission order. Empty for a failed
+/// Every bin AMM self-CPI event emitted anywhere in `tx`, in emission order. Empty for a failed
 /// transaction (its inner instructions never committed) or a response shape this cannot read --
 /// both are ordinary "nothing to decode" outcomes for the caller, not distinguished further
 /// here, since either way there is no event to recover an amount from.
-pub fn decode_dlmm_events(tx: &EncodedConfirmedTransactionWithStatusMeta) -> Vec<DecodedEvent> {
+pub fn decode_lb_events(tx: &EncodedConfirmedTransactionWithStatusMeta) -> Vec<DecodedEvent> {
     let mut events = Vec::new();
 
     let Some(meta) = &tx.transaction.meta else {
@@ -84,7 +84,7 @@ pub fn decode_dlmm_events(tx: &EncodedConfirmedTransactionWithStatusMeta) -> Vec
     };
 
     let keys = account_keys(meta, &message.account_keys);
-    let program_id = dlmm_decode::ID.to_string();
+    let program_id = lb_decode::ID.to_string();
 
     for group in inner_groups {
         for instruction in &group.instructions {
@@ -158,12 +158,12 @@ pub fn add_liquidity_amounts(
 /// Read from `ClaimFee`/`ClaimFee2`'s `fee_x`/`fee_y` directly, with no further subtraction.
 ///
 /// That is a deliberate reading of this system's established protocol-fee rule
-/// (`dlmm_decode::events::decode::map_swap`'s `lp_fee = fee - protocol_fee`, applied to the
+/// (`lb_decode::events::decode::map_swap`'s `lp_fee = fee - protocol_fee`, applied to the
 /// `Swap` event), not an oversight of it: that rule exists because `Swap`'s wire event carries
 /// one `fee` field for the *whole* swap fee plus a separate `protocol_fee` field for the
 /// protocol's cut of it, so the two must be subtracted to find what LPs earned. `ClaimFee` and
 /// `ClaimFee2` carry no such second field -- their wire layout (mirrored in
-/// `dlmm_decode::events::wire::ClaimFeeWire`/`ClaimFee2Wire`, and matching the program's
+/// `lb_decode::events::wire::ClaimFeeWire`/`ClaimFee2Wire`, and matching the program's
 /// published Anchor IDL) is only `lb_pair`, `position`, `owner`, `fee_x`, `fee_y`. That is
 /// consistent with how a position's fee entitlement is tracked in the first place: the
 /// protocol's share is split off at swap time into the pool's own account, never credited into
@@ -188,24 +188,24 @@ pub fn claim_fee_amounts(events: &[DecodedEvent], position: &Pubkey) -> Option<R
     })
 }
 
-/// The LP's own share of a decoded `Swap` event's fee: `dlmm_decode`'s own `lp_fee`
+/// The LP's own share of a decoded `Swap` event's fee: `lb_decode`'s own `lp_fee`
 /// (`fee - protocol_fee`, computed once in `map_swap`), never the raw `fee` field, which
 /// includes the protocol's cut. No action this module currently recovers amounts for emits a
-/// `Swap` event -- `remove`/`add`/`claim` transactions each carry exactly one DLMM instruction,
+/// `Swap` event -- `remove`/`add`/`claim` transactions each carry exactly one bin AMM instruction,
 /// none of which is a swap, and see `claim_fee_amounts`'s doc comment for why `ClaimFee` needs
 /// no analogous treatment. Kept, not called from production code yet, so that a future caller
 /// that does need a swap's LP-earned amount out of a decoded transaction reaches for the field
 /// this codebase's established rule says is correct, instead of re-deriving the subtraction or
 /// reaching for `fee` by mistake.
 #[allow(dead_code)]
-pub fn swap_lp_fee(swap: &dlmm_decode::DecodedSwap) -> u64 {
+pub fn swap_lp_fee(swap: &lb_decode::DecodedSwap) -> u64 {
     swap.lp_fee
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use dlmm_decode::{DecodedClaimFee, DecodedLiquidityEvent, LiquidityEventKind};
+    use lb_decode::{DecodedClaimFee, DecodedLiquidityEvent, LiquidityEventKind};
     use solana_sdk::pubkey::Pubkey;
 
     fn pk(seed: u8) -> Pubkey {
@@ -315,16 +315,16 @@ mod tests {
 
     // From here down, the fixtures are raw self-CPI event bytes -- `EVENT_IX_TAG` plus the
     // per-event Anchor discriminator plus a Borsh-encoded payload built field-by-field, exactly
-    // the pattern `libraries/dlmm_decode/tests/golden.rs` uses for events (that crate has no
+    // the pattern `libraries/lb_decode/tests/golden.rs` uses for events (that crate has no
     // live mainnet fixture for an event, only for accounts; see its own comment on why). Routing
-    // through `dlmm_decode::decode_event` here, rather than constructing `DecodedEvent` values
+    // through `lb_decode::decode_event` here, rather than constructing `DecodedEvent` values
     // directly as the tests above do, additionally proves this module's field assumptions
     // (`position` at the offset each selector reads) survive the real Borsh decode, not just
     // Rust struct literals this module wrote itself.
     fn event_bytes(name: &str, payload: &[u8]) -> Vec<u8> {
         let mut buf = Vec::with_capacity(16 + payload.len());
-        buf.extend_from_slice(dlmm_decode::EVENT_IX_TAG.as_slice());
-        buf.extend_from_slice(&dlmm_decode::discriminator("event", name));
+        buf.extend_from_slice(lb_decode::EVENT_IX_TAG.as_slice());
+        buf.extend_from_slice(&lb_decode::discriminator("event", name));
         buf.extend_from_slice(payload);
         buf
     }
@@ -398,7 +398,7 @@ mod tests {
 
     // The protocol-fee-subtraction rule this codebase already established for Swap events
     // (`event.fee` includes the protocol's cut; LPs earn `fee - protocol_fee`), decoded from
-    // constructed fixture bytes exactly like `dlmm_decode`'s own golden test for this
+    // constructed fixture bytes exactly like `lb_decode`'s own golden test for this
     // derivation. This is the case that would pass if `swap_lp_fee` returned the raw `fee`
     // field instead of `lp_fee`: fee=1_000, protocol_fee=100 would make a caller that used
     // `fee` directly overstate the LP's earnings by exactly the protocol's cut.

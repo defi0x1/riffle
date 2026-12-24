@@ -55,7 +55,7 @@ CREATE TABLE indicators_5m (
     r_org              DOUBLE PRECISION,
     y_fee              DOUBLE PRECISION,
 
-    -- Meteora's weighted-percentile blend, reproduced for contrast (
+    -- A weighted-percentile blend, reproduced for contrast (
     --). Independently observable from the public API field set, so it
     -- is safe to reproduce;.
     top_score           DOUBLE PRECISION,

@@ -1,9 +1,9 @@
-# Validating dlmm_tx against the real program
+# Validating lb_tx against the real program
 
-`libraries/dlmm_tx` builds unsigned Solana transactions for Meteora's DLMM program, transcribed
+`libraries/lb_tx` builds unsigned Solana transactions for the on-chain liquidity-book program, transcribed
 from the public IDL (the program's own source is not public -- see the module doc on
-`libraries/dlmm_tx/src/lib.rs`). `miniapp/tests/` independently verifies those same transactions
-against the same declared semantics, and `fixtures/dlmm_tx/` pins the exact bytes both sides
+`libraries/lb_tx/src/lib.rs`). `miniapp/tests/` independently verifies those same transactions
+against the same declared semantics, and `fixtures/lb_tx/` pins the exact bytes both sides
 agree on today.
 
 None of that proves the on-chain program actually accepts what gets built. This crate and the
@@ -11,7 +11,7 @@ TypeScript verifier could share the same wrong account order, the same wrong PDA
 same wrong argument layout, and every test described above would still pass -- right up until
 the first real transaction either fails on chain or, worse, succeeds in a way nobody intended.
 
-`libraries/dlmm_tx/tests/onchain_validation.rs` closes that specific gap. This document explains
+`libraries/lb_tx/tests/onchain_validation.rs` closes that specific gap. This document explains
 what it proves, how to run it, what each outcome means, and -- the part that matters most --
 how to tell a genuine builder bug apart from the test simply hitting an account this harness
 never funded or initialised.
@@ -58,13 +58,13 @@ When both are available, the script:
 2. Boots a throwaway `solana-test-validator`, loading that dump at the program's real address
    with `--bpf-program` (upgrades disabled -- this run never needs to upgrade it) and cloning a
    handful of real, already-initialised mainnet accounts into it with `--clone`: the live
-   SOL-USDC DLMM pool (`5rCf1DM8LjKTw4YqhnoLcngyZYeNnQqztScTogYHAS6`), its two reserve vaults,
+   SOL-USDC bin AMM pool (`5rCf1DM8LjKTw4YqhnoLcngyZYeNnQqztScTogYHAS6`), its two reserve vaults,
    the USDC mint, and one of its BinArray accounts (index -81, covering bin ids -5670..=-5601).
    Native SOL, the SPL Token program, the Associated Token Account program, and the Memo program
    all ship in `solana-test-validator`'s own default genesis, so nothing needs cloning for those.
 3. Waits for the validator's RPC endpoint to report healthy.
-4. Runs `cargo test -p dlmm_tx --test onchain_validation -- --nocapture` with
-   `DLMM_TX_VALIDATION_RPC_URL` pointed at it.
+4. Runs `cargo test -p lb_tx --test onchain_validation -- --nocapture` with
+   `LB_TX_VALIDATION_RPC_URL` pointed at it.
 5. Tears the validator down again, whether the test passed or not.
 
 If the Solana CLI is not installed, the script says so and exits rather than pretending to have
@@ -90,22 +90,22 @@ read of the pool's current active bin), never a retry loop.
 Both modes above are `scripts/validate-onchain.sh` wrapping the same underlying command:
 
 ```sh
-DLMM_TX_VALIDATION_RPC_URL=http://127.0.0.1:8899 \
-  cargo test -p dlmm_tx --test onchain_validation -- --nocapture
+LB_TX_VALIDATION_RPC_URL=http://127.0.0.1:8899 \
+  cargo test -p lb_tx --test onchain_validation -- --nocapture
 ```
 
-Point `DLMM_TX_VALIDATION_RPC_URL` at any reachable Solana RPC endpoint -- a local validator you
+Point `LB_TX_VALIDATION_RPC_URL` at any reachable Solana RPC endpoint -- a local validator you
 started yourself, a devnet cluster with the program deployed there, whatever you have. The test
 reads that one environment variable and nothing else.
 
 ### Why this never runs in `cargo test --workspace`
 
-`libraries/dlmm_tx/tests/onchain_validation.rs` gates itself on `DLMM_TX_VALIDATION_RPC_URL`
+`libraries/lb_tx/tests/onchain_validation.rs` gates itself on `LB_TX_VALIDATION_RPC_URL`
 being set to a non-empty value, exactly the way `tests/src/lib.rs`'s `require_database!` gates
 this workspace's database-backed integration suite on `DATABASE_URL`. Unset (the case for every
 normal `cargo test --workspace`, and for CI's `test` job), the test prints why it is skipping to
 stderr and returns immediately -- it neither fails nor silently no-ops without saying so.
-`SQLX_OFFLINE=true cargo test -p dlmm_tx` passes with this file present precisely because of that
+`SQLX_OFFLINE=true cargo test -p lb_tx` passes with this file present precisely because of that
 gate; it was run as part of writing this document to confirm it.
 
 ## What each outcome means
@@ -130,7 +130,7 @@ lines when there were any. Read the verdict rule before treating a `[FAIL]` as a
 
 **A `[FAIL]` means the transaction never reached the program's own logs at all** -- rejected by
 the Solana runtime itself (a wrong account count, a missing required signature, a malformed
-instruction) before the DLMM program's code ever ran. This is the one outcome that should be
+instruction) before the bin AMM program's code ever ran. This is the one outcome that should be
 investigated as a possible encoding bug: start by comparing the account list `src/instructions/`
 built against the vendored IDL's declared order (`tests/idl_conformance.rs` and
 `src/test_support.rs::assert_matches_idl` already do this at the unit-test level; a `[FAIL]` here
@@ -174,7 +174,7 @@ Every simulate call in this test passes `sigVerify: false`. That is not skipping
 test exists to perform -- signature verification is a cryptographic check that has nothing to do
 with whether an account list or an argument layout is correct, and requiring it would mean this
 test could only ever validate transactions signed by keys it holds. Setting it false is what
-`libraries/dlmm_tx`'s own design already relies on: this crate never holds a private key by
+`libraries/lb_tx`'s own design already relies on: this crate never holds a private key by
 construction (`scripts/keyless-guard.sh`, `docs/security.md`) and builds transactions the user's
 own device signs later. Simulating with `sigVerify: false` reproduces exactly that separation --
 proving the real program accepts the *shape* of a transaction, the only thing this crate is
@@ -199,9 +199,9 @@ responsible for, independent of who eventually signs it.
 - **Token-2022 mints, or mints with a transfer hook.** The real pool this test uses is a plain
   SPL Token pool; `RemainingAccountsInfo::none()` (see `src/args.rs`) is never exercised against
   a mint that actually has hook accounts to append.
-- **Anything about `miniapp/`'s own verifier.** This file only checks dlmm_tx's output against
-  the real program. The cross-language agreement between dlmm_tx and the TypeScript verifier is
-  what `fixtures/dlmm_tx/` and `miniapp/tests/` already check, and is out of scope here.
+- **Anything about `miniapp/`'s own verifier.** This file only checks lb_tx's output against
+  the real program. The cross-language agreement between lb_tx and the TypeScript verifier is
+  what `fixtures/lb_tx/` and `miniapp/tests/` already check, and is out of scope here.
 - **Behaviour under real network conditions** -- congestion, priority fees actually needed to
   land, blockhash expiry -- since a local validator has none of these, and a mainnet-simulation
   run never actually lands a transaction at all.
@@ -213,4 +213,4 @@ every one of the five operations this crate builds passed by the rule above: `op
 `close_position` were sent for real and confirmed by the network; `add_liquidity`,
 `remove_liquidity`, and `claim_fee` all reached the program's own logs and were rejected only for
 the expected, documented reason (an uninitialised token account this harness deliberately never
-funded). No encoding bug was found in `libraries/dlmm_tx/src/`.
+funded). No encoding bug was found in `libraries/lb_tx/src/`.

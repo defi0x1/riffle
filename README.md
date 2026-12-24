@@ -5,7 +5,7 @@ them at several timeframes, and serves the result through a read-only Telegram b
 by the LP fees they actually pay net of adverse selection, rather than by what is trending.
 
 The ranking is written once, against a venue abstraction, because the algebra is shared across
-concentrated-liquidity designs -- they differ by a geometry term, not by structure. Meteora DLMM
+concentrated-liquidity designs -- they differ by a geometry term, not by structure. bin AMM
 is the venue implemented today; see [`docs/venues.md`](docs/venues.md) for what adding another
 actually costs, including the parts of the query layer that are not venue-generic yet.
 
@@ -115,8 +115,8 @@ libraries/
   logger       tracing setup
   metrics      prometheus registry and server
   source       the Source trait; rpc/ and geyser/ backends
-  dlmm_decode  on-chain bytes to domain types
-  dlmm_math    formulas; the only place fee and bin maths exists
+  lb_decode  on-chain bytes to domain types
+  lb_math    formulas; the only place fee and bin maths exists
   storage      schema, migrations, and every SQL query
   engine       volatility, regime, risk gate, ranking, sizing
 migrations/    forward-only, numbered

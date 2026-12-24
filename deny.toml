@@ -17,7 +17,7 @@ targets = ["x86_64-unknown-linux-gnu"]
 ignore = [
     # Transitive-only, no direct dependency on any of these; each is either "no safe upgrade
     # available" upstream or an upgrade that requires a Cargo.lock change outside this
-    # tree's ownership (see the workspace Cargo.toml, owned by the storage/dlmm_tx work).
+    # tree's ownership (see the workspace Cargo.toml, owned by the storage/lb_tx work).
     # Re-run `cargo deny check advisories` after any dependency bump to see whether an entry
     # here can be dropped.
 
@@ -98,17 +98,17 @@ expression = "LicenseRef-Proprietary"
 license-files = []
 
 [[licenses.clarify]]
-crate = "dlmm_decode"
+crate = "lb_decode"
 expression = "LicenseRef-Proprietary"
 license-files = []
 
 [[licenses.clarify]]
-crate = "dlmm_math"
+crate = "lb_math"
 expression = "LicenseRef-Proprietary"
 license-files = []
 
 [[licenses.clarify]]
-crate = "dlmm_tx"
+crate = "lb_tx"
 expression = "LicenseRef-Proprietary"
 license-files = []
 

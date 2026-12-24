@@ -11,7 +11,7 @@ use solana_rpc_client_api::config::RpcAccountInfoConfig;
 use solana_sdk::{account::Account, pubkey::Pubkey};
 use tokio::sync::{Mutex, Semaphore};
 
-use dlmm_decode::{decode_bin_array, decode_lb_pair};
+use lb_decode::{decode_bin_array, decode_lb_pair};
 use metrics::{RPC_CALL_DURATION_SECS, RPC_CALL_TOTAL};
 
 use crate::bin_array::surrounding_bin_arrays;

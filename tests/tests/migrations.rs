@@ -18,7 +18,7 @@ const EXPECTED_HYPERTABLES: &[&str] = &[
     "active_bin_snapshots",
     "bin_states",
     "pool_snapshots",
-    "dlmm_pool_state",
+    "lb_pool_state",
     "pool_metrics_5m",
     "pool_metrics_10m",
     "indicators_5m",
@@ -44,7 +44,7 @@ const EXPECTED_COMPRESSION_POLICIES: &[(&str, &str)] = &[
     ("active_bin_snapshots", "7 days"),
     ("bin_states", "2 days"),
     ("pool_snapshots", "7 days"),
-    ("dlmm_pool_state", "7 days"),
+    ("lb_pool_state", "7 days"),
     ("pool_metrics_5m", "30 days"),
     ("pool_metrics_10m", "30 days"),
     ("pool_metrics_1h", "30 days"),
@@ -70,7 +70,7 @@ const EXPECTED_RETENTION_POLICIES: &[(&str, &str)] = &[
     ("active_bin_snapshots", "90 days"),
     ("bin_states", "14 days"),
     ("pool_snapshots", "90 days"),
-    ("dlmm_pool_state", "90 days"),
+    ("lb_pool_state", "90 days"),
     ("ingest_health", "30 days"),
     // Balances are a refreshable cache of on-chain state, so they age out; position
     // valuations are the audit trail behind a profit figure and are deliberately kept.

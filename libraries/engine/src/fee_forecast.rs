@@ -1,8 +1,8 @@
-use dlmm_math::{Comparator, FeeRate, MathError, PoolState, RationaleItem, Venue, VolEstimate};
+use lb_math::{Comparator, FeeRate, MathError, PoolState, RationaleItem, Venue, VolEstimate};
 
 use crate::rationale;
 
-/// The forecast fee rate can never exceed this, enforced inside `dlmm_math`'s fee
+/// The forecast fee rate can never exceed this, enforced inside `lb_math`'s fee
 /// pipeline already -- recorded here so the fee-forecast stage still contributes a
 /// `RationaleItem` even when nothing is wrong.
 pub const FEE_RATE_CAP: f64 = 0.10;

@@ -59,7 +59,7 @@ writes each pool's most current state once, not several stale intermediate ones.
 
 The second half of the contract is in `flush` (`state.rs`): the buffer is drained into row batches,
 those rows are written (`insert_pool_state`, `insert_active_bin_snapshots`, `insert_bin_states`,
-`insert_fee_param_updates`, plus per-pool `upsert_dlmm_pool_params` refreshes), and only *after*
+`insert_fee_param_updates`, plus per-pool `upsert_lb_pool_params` refreshes), and only *after*
 every write returns `Ok` does `buffer.clear()` run. If a write fails partway, the function returns
 the error before reaching `clear()`, so the buffer -- still holding the un-written updates -- is
 retried on the next flush tick rather than losing that data. This ordering is why `StateBuffer::clear`
@@ -489,12 +489,12 @@ from being asked about again.
 
 **Volatility estimation.** `libraries/engine/src/volatility.rs`'s `VolatilityState` carries two EWMA
 variance estimators (`sigma_fast_variance`, `sigma_slow_variance`, decayed at `LAMBDA_FAST`/
-`LAMBDA_SLOW` from `dlmm_math`) plus `first_observed_at`, which drives a cold-start rule:
+`LAMBDA_SLOW` from `lb_math`) plus `first_observed_at`, which drives a cold-start rule:
 `sufficient_history` is `false` until `MIN_HISTORY_DAYS` (3.0) have elapsed since the pool's series
 began, and the pipeline treats an insufficiently-aged pool's regime candidate as `None` regardless of
 what the raw numbers say -- there is no meaningful "fast vs. slow" comparison to make from a few
 hours of data. `sigma_d`, the daily volatility figure the ranking formula actually consumes, is
-computed via `dlmm_math::daily_vol` from the fast-EWMA variance and a set of lag autocorrelations
+computed via `lb_math::daily_vol` from the fast-EWMA variance and a set of lag autocorrelations
 (only computed at the 5-minute timeframe; other timeframes pass an empty slice, which `daily_vol`
 handles as the uncorrected case).
 
@@ -548,7 +548,7 @@ the risk gate fails, or the fee-forecast computation errors; in every one of tho
 the `rationale` vector accumulated so far is still returned alongside the partially-filled
 `Indicators` row, so the caller always has something to persist and explain, never a bare failure.
 
-**The typed rationale structure.** `libraries/dlmm_math::RationaleItem` (`{ signal, observed, cmp,
+**The typed rationale structure.** `libraries/lb_math::RationaleItem` (`{ signal, observed, cmp,
 threshold, passed }`) is the one shape every check in `engine` produces, built through exactly three
 constructors in `libraries/engine/src/rationale.rs`: `check` (a real comparison, the only place
 `passed` is derived from actual arithmetic), `unavailable` (the `NaN`-marked skip described above),
@@ -582,7 +582,7 @@ whichever one got there first finishes.
 each layer is allowed to lose clarifies the shape faster than reading it table-by-table:
 
 1. **Raw, append-only tables** -- `swaps`, `liquidity_events`, `fee_param_updates`,
-   `pool_snapshots`/`dlmm_pool_state`, `bin_states`, `active_bin_snapshots`. Each carries a
+   `pool_snapshots`/`lb_pool_state`, `bin_states`, `active_bin_snapshots`. Each carries a
    retention policy (`migrations/0022_retention_and_compression.sql`): 7 days for `swaps` (the
    dominant volume driver on the Geyser backend, deliberately started conservative rather than sized
    from a guess), 90 days for most of the rest, 14 days for `bin_states` specifically (its raw
@@ -611,7 +611,7 @@ event -- `(pool_address, ts, signature, ix_index)` for swaps and liquidity event
 `StateWorker`/`EventWorker`'s buffer-clear-after-write ordering is designed to trigger) replays the
 same rows and the conflict clause silently drops the duplicates rather than erroring or double-
 counting. State/derived tables that represent "the current value of X" instead use
-`ON CONFLICT ... DO UPDATE SET ...` -- `pools`, `dlmm_pool_params`, `tokens`, `muted_pools`,
+`ON CONFLICT ... DO UPDATE SET ...` -- `pools`, `lb_pool_params`, `tokens`, `muted_pools`,
 `indicators_{tf}`, `pool_metrics_{5m,10m}`, `regime_state`, `volatility_state`, `outcomes` all upsert
 this way, since a later write for the same key is meant to supersede the earlier one, not coexist
 with it. `signals` rows are plain inserts against a generated UUID primary key -- each row is
@@ -686,9 +686,9 @@ that pool), skips failed transactions (their inner instructions never committed,
 decode -- though they still count toward `transactions_seen` for progress accounting), and for every
 remaining transaction calls `convert::decode_transaction`
 (`bin/crawler/src/convert.rs`). That function walks every self-CPI inner instruction whose
-`program_id_index` resolves to the DLMM program id -- resolving account keys through both the
+`program_id_index` resolves to the bin AMM program id -- resolving account keys through both the
 message's own key list and any address-lookup-table entries the transaction loaded
-(`account_keys`) -- decodes each with `dlmm_decode::decode_event`, filters to the pool being
+(`account_keys`) -- decodes each with `lb_decode::decode_event`, filters to the pool being
 crawled, and derives a stable `ix_index` by combining the inner-instruction group's top-level index
 with the event's position inside that group (`group.index * 1_000 + position`), since two events in
 one transaction always share a signature and timestamp and the schema's natural key needs a third
@@ -714,7 +714,7 @@ worker uses, and reads the pool's state *as of right now*, purely to satisfy the
 requirement that `swaps.pool_address`/`liquidity_events.pool_address` reference an existing `pools`
 row before any event row can be inserted; it is not, and cannot be, a historical reconstruction. A
 signature walk only ever sees what one transaction *changed* (via its decoded events), never a full
-account snapshot at the slot that transaction executed in -- so `pool_snapshots`, `dlmm_pool_state`,
+account snapshot at the slot that transaction executed in -- so `pool_snapshots`, `lb_pool_state`,
 `bin_states` and `active_bin_snapshots` have no recovery path for a gap in coverage, from either
 ingestion backend, ever. This is a structural property of how Solana RPC exposes account data, not a
 missing feature `crawler` could grow into: recovering historical account state would need a different

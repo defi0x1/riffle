@@ -48,7 +48,7 @@ pub fn risk_gate_inputs(pool: &PoolForScoring, now: DateTime<Utc>) -> RiskGateIn
     let y_is_quote = quote_asset_of(&pool.token_y).is_some();
 
     // Prefer the recognised quote side; if both or neither are recognised, token_y is the
-    // conventional quote side in DLMM's swap_for_y orientation.
+    // conventional quote side in bin AMM's swap_for_y orientation.
     let (quote_asset, base_mint_authority, base_freeze_authority, base_top10, base_top1) =
         if y_is_quote || !x_is_quote {
             (

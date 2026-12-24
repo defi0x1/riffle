@@ -12,12 +12,12 @@ use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
 use common::Worker;
-use dlmm_decode::PoolState;
+use lb_decode::PoolState;
 use source::{Source, WatchSet};
 use storage::write::{
-    NewActiveBinSnapshot, NewBinState, NewDlmmPoolState, NewFeeParamUpdate, NewPoolSnapshot,
+    NewActiveBinSnapshot, NewBinState, NewFeeParamUpdate, NewLbPoolState, NewPoolSnapshot,
     insert_active_bin_snapshots, insert_bin_states, insert_fee_param_updates, insert_pool_state,
-    upsert_dlmm_pool_params,
+    upsert_lb_pool_params,
 };
 
 use crate::convert::{decimal_from_u64, decimal_from_u128, diff_fee_params, fee_bps};
@@ -45,11 +45,11 @@ pub struct StateWorker {
 
 struct UpdateRows {
     snapshot: NewPoolSnapshot,
-    dlmm_state: NewDlmmPoolState,
+    lb_state: NewLbPoolState,
     active_bin: Option<NewActiveBinSnapshot>,
     bin_states: Vec<NewBinState>,
     fee_updates: Vec<NewFeeParamUpdate>,
-    param_refresh: Option<storage::write::NewDlmmPoolParams>,
+    param_refresh: Option<storage::write::NewLbPoolParams>,
 }
 
 impl StateWorker {
@@ -87,7 +87,7 @@ impl StateWorker {
         let ts = Utc::now();
 
         let (base_fee_bps, dynamic_fee_bps) = fee_bps(state)?;
-        let price = dlmm_math::bin_price(state.active_bin_id, state.bin_step)
+        let price = lb_math::bin_price(state.active_bin_id, state.bin_step)
             .map_err(|e| eyre::eyre!("Computing active bin price: {e}"))?;
 
         let snapshot = NewPoolSnapshot {
@@ -105,7 +105,7 @@ impl StateWorker {
             total_fee_bps: base_fee_bps + dynamic_fee_bps,
         };
 
-        let dlmm_state = NewDlmmPoolState {
+        let lb_state = NewLbPoolState {
             pool_address: pool_address.clone(),
             ts,
             active_bin_id: state.active_bin_id,
@@ -145,7 +145,7 @@ impl StateWorker {
 
         let mut bin_states = Vec::new();
         for bin in update.bin_arrays.iter().flat_map(|ba| ba.bins.iter()) {
-            let ui_price = dlmm_math::bin_price(bin.bin_id, state.bin_step)
+            let ui_price = lb_math::bin_price(bin.bin_id, state.bin_step)
                 .map_err(|e| eyre::eyre!("Computing bin price: {e}"))?;
             bin_states.push(NewBinState {
                 pool_address: pool_address.clone(),
@@ -180,7 +180,7 @@ impl StateWorker {
                         new_value: Some(change.new_value),
                     });
                 }
-                param_refresh = Some(storage::write::NewDlmmPoolParams {
+                param_refresh = Some(storage::write::NewLbPoolParams {
                     pool_address: pool_address.clone(),
                     bin_step: state.bin_step as i16,
                     base_factor: state.base_factor as i32,
@@ -198,7 +198,7 @@ impl StateWorker {
 
         Ok(Some(UpdateRows {
             snapshot,
-            dlmm_state,
+            lb_state,
             active_bin,
             bin_states,
             fee_updates,
@@ -213,11 +213,11 @@ impl StateWorker {
         let updates = buffer.drain();
 
         let mut snapshots = Vec::new();
-        let mut dlmm_states = Vec::new();
+        let mut lb_states = Vec::new();
         let mut active_bins = Vec::new();
         let mut bin_states = Vec::new();
         let mut fee_updates = Vec::new();
-        let mut param_refreshes: Vec<storage::write::NewDlmmPoolParams> = Vec::new();
+        let mut param_refreshes: Vec<storage::write::NewLbPoolParams> = Vec::new();
 
         let mut max_slot = 0u64;
         let mut max_block_time = 0i64;
@@ -233,7 +233,7 @@ impl StateWorker {
                 match Self::build_rows(update, previous.as_ref()) {
                     Ok(Some(rows)) => {
                         snapshots.push(rows.snapshot);
-                        dlmm_states.push(rows.dlmm_state);
+                        lb_states.push(rows.lb_state);
                         active_bins.extend(rows.active_bin);
                         bin_states.extend(rows.bin_states);
                         fee_updates.extend(rows.fee_updates);
@@ -256,15 +256,17 @@ impl StateWorker {
         }
 
         let mut rows_written = 0u64;
-        insert_pool_state(&self.pool, &snapshots, &dlmm_states).await?;
-        rows_written += (snapshots.len() + dlmm_states.len()) as u64;
+        insert_pool_state(&self.pool, &snapshots, &lb_states).await?;
+        rows_written += (snapshots.len() + lb_states.len()) as u64;
         rows_written += insert_active_bin_snapshots(&self.pool, &active_bins).await?;
         rows_written += insert_bin_states(&self.pool, &bin_states).await?;
         rows_written += insert_fee_param_updates(&self.pool, &fee_updates).await?;
         for params in &param_refreshes {
-            upsert_dlmm_pool_params(&self.pool, params)
+            upsert_lb_pool_params(&self.pool, params)
                 .await
-                .wrap_err_with(|| format!("Refreshing dlmm params for {}", params.pool_address))?;
+                .wrap_err_with(|| {
+                    format!("Refreshing bin AMM params for {}", params.pool_address)
+                })?;
         }
 
         buffer.clear();

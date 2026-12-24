@@ -62,7 +62,7 @@ ALTER TABLE bin_states SET (
 SELECT add_compression_policy('bin_states', INTERVAL '2 days');
 SELECT add_retention_policy('bin_states', INTERVAL '14 days');
 
--- pool_snapshots / dlmm_pool_state: same table, split by the shared/
+-- pool_snapshots / lb_pool_state: same table, split by the shared/
 -- satellite rule (0009), so the same retention and compression schedule.
 ALTER TABLE pool_snapshots SET (
     timescaledb.compress,
@@ -72,13 +72,13 @@ ALTER TABLE pool_snapshots SET (
 SELECT add_compression_policy('pool_snapshots', INTERVAL '7 days');
 SELECT add_retention_policy('pool_snapshots', INTERVAL '90 days');
 
-ALTER TABLE dlmm_pool_state SET (
+ALTER TABLE lb_pool_state SET (
     timescaledb.compress,
     timescaledb.compress_segmentby = 'pool_address',
     timescaledb.compress_orderby = 'ts DESC'
 );
-SELECT add_compression_policy('dlmm_pool_state', INTERVAL '7 days');
-SELECT add_retention_policy('dlmm_pool_state', INTERVAL '90 days');
+SELECT add_compression_policy('lb_pool_state', INTERVAL '7 days');
+SELECT add_retention_policy('lb_pool_state', INTERVAL '90 days');
 
 -- pool_metrics_{5m,10m}: the durable long-term record;
 -- indefinite retention, compressed after 30 days. Plain application-

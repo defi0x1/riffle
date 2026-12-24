@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO lb_pool_state (\n            pool_address, ts, active_bin_id, volatility_accumulator, volatility_reference,\n            index_reference, last_update_timestamp, base_fee_bps, dynamic_fee_bps\n        )\n        SELECT * FROM UNNEST(\n            $1::text[], $2::timestamptz[], $3::int[], $4::int[], $5::int[],\n            $6::int[], $7::bigint[], $8::numeric[], $9::numeric[]\n        )\n        ON CONFLICT (pool_address, ts) DO NOTHING\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "TimestamptzArray",
+        "Int4Array",
+        "Int4Array",
+        "Int4Array",
+        "Int4Array",
+        "Int8Array",
+        "NumericArray",
+        "NumericArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8748523c80a2d05b65d4aeff30bfea09858693c6827f418dd707e1340af1ad3b"
+}

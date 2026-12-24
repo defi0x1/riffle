@@ -1,6 +1,6 @@
 #!/bin/sh
-# One-command entry point for libraries/dlmm_tx/tests/onchain_validation.rs -- the test that
-# proves dlmm_tx's instruction builders are accepted by the real, deployed DLMM program, not
+# One-command entry point for libraries/lb_tx/tests/onchain_validation.rs -- the test that
+# proves lb_tx's instruction builders are accepted by the real, deployed bin AMM program, not
 # merely self-consistent with the vendored IDL and the miniapp's TypeScript verifier. See
 # docs/validation.md for what this does and does not prove, and how to read its output.
 #
@@ -26,7 +26,7 @@ WORK_DIR="$REPO_ROOT/target/onchain-validate"
 LOCAL_RPC_URL='http://127.0.0.1:8899'
 
 # Real, already-initialised mainnet accounts the test's chosen operations touch -- the same
-# SOL-USDC pool libraries/dlmm_tx/src/pda.rs and libraries/dlmm_decode/tests/golden.rs already
+# SOL-USDC pool libraries/lb_tx/src/pda.rs and libraries/lb_decode/tests/golden.rs already
 # cross-check their own derivations against. See onchain_validation.rs's own module doc for why
 # this specific set is enough: every account the test's five instructions reference is either
 # one of these, a fresh keypair the test generates itself, or a PDA this crate derives from them.
@@ -56,9 +56,9 @@ fi
 
 if [ -n "$RPC_URL" ]; then
     echo "validate-onchain: simulate-only mode against $RPC_URL (no local validator)"
-    DLMM_TX_VALIDATION_RPC_URL="$RPC_URL" \
+    LB_TX_VALIDATION_RPC_URL="$RPC_URL" \
         SQLX_OFFLINE=true \
-        cargo test -p dlmm_tx --test onchain_validation -- --nocapture
+        cargo test -p lb_tx --test onchain_validation -- --nocapture
     exit $?
 fi
 
@@ -71,7 +71,7 @@ if ! command -v solana >/dev/null 2>&1 || ! command -v solana-test-validator >/d
 fi
 
 mkdir -p "$WORK_DIR"
-PROGRAM_SO="$WORK_DIR/dlmm_program.so"
+PROGRAM_SO="$WORK_DIR/lb_program.so"
 LEDGER_DIR="$WORK_DIR/test-ledger"
 VALIDATOR_LOG="$WORK_DIR/validator.log"
 
@@ -80,7 +80,7 @@ solana program dump "$PROGRAM_ID" "$PROGRAM_SO" --url "$DUMP_SOURCE_URL"
 
 # --bpf-program loads the dumped bytecode at the program's real mainnet address with upgrades
 # disabled -- this is the actual deployed program, not a rebuild from source (the source isn't
-# public; see libraries/dlmm_tx/src/lib.rs's module doc for why).
+# public; see libraries/lb_tx/src/lib.rs's module doc for why).
 set -- --reset --quiet \
     --url "$DUMP_SOURCE_URL" \
     --ledger "$LEDGER_DIR" \
@@ -117,6 +117,6 @@ if [ "$up" -ne 1 ]; then
 fi
 echo 'validate-onchain: validator is up'
 
-DLMM_TX_VALIDATION_RPC_URL="$LOCAL_RPC_URL" \
+LB_TX_VALIDATION_RPC_URL="$LOCAL_RPC_URL" \
     SQLX_OFFLINE=true \
-    cargo test -p dlmm_tx --test onchain_validation -- --nocapture
+    cargo test -p lb_tx --test onchain_validation -- --nocapture

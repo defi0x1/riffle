@@ -48,9 +48,9 @@ poll_interval_state: 15s
 # Cadence of the full getProgramAccounts universe scan -- the only place gPA is called.
 # Keep this well above your provider's gPA rate limit.
 poll_interval_universe: 600s
-# Meteora's public data API, the source of tier-0 flow metrics (volume/fees/TVL) on the rpc
+# the market-data API, the source of tier-0 flow metrics (volume/fees/TVL) on the rpc
 # backend.
-datapi_url: https://dlmm.datapi.meteora.ag
+datapi_url: https://market-data.example.com
 # Page size for datapi /pools requests; 500 is the largest observed to work.
 datapi_page_size: 500
 # How long a "pool not present in datapi" result is cached before re-checking.

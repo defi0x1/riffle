@@ -101,17 +101,17 @@ mod tests {
     use super::*;
     use crate::test_support::test_pool;
     use crate::write::paper_positions::{NewPaperPosition, open_paper_position};
-    use crate::write::pools::{NewDlmmPoolParams, NewPool, upsert_dlmm_pool};
+    use crate::write::pools::{NewLbPoolParams, NewPool, upsert_lb_pool};
     use rust_decimal::Decimal;
     use uuid::Uuid;
 
     async fn ensure_pool(pool: &PgPool, pool_address: &str, tier_value: i16) {
         let now = Utc::now();
-        upsert_dlmm_pool(
+        upsert_lb_pool(
             pool,
             &NewPool {
                 pool_address: pool_address.to_string(),
-                venue: crate::types::venue::DLMM,
+                venue: crate::types::venue::BIN_AMM,
                 token_x: "So11111111111111111111111111111111111111112".to_string(),
                 token_y: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v".to_string(),
                 base_fee_bps: Decimal::new(100, 2),
@@ -127,7 +127,7 @@ mod tests {
                 tags: vec![],
                 updated_at: now,
             },
-            &NewDlmmPoolParams {
+            &NewLbPoolParams {
                 pool_address: pool_address.to_string(),
                 bin_step: 20,
                 base_factor: 10_000,
@@ -166,7 +166,7 @@ mod tests {
                 id: Uuid::new_v4(),
                 signal_id: None,
                 pool_address: pool_address.to_string(),
-                venue: crate::types::venue::DLMM,
+                venue: crate::types::venue::BIN_AMM,
                 opened_at: Utc::now(),
                 regime: Some("V1".to_string()),
                 entry_price: Some(1.5),

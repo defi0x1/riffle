@@ -3,11 +3,11 @@
 -- (closed_at / close_reason are set later), so a plain table, not a
 -- hypertable.
 
--- `lower_bin` / `upper_bin` are DLMM-specific (a range is expressed in
+-- `lower_bin` / `upper_bin` are bin AMM-specific (a range is expressed in
 -- bins); says this table needs only a `venue` column added for
 -- venue extension, not a satellite split like pools/pool_snapshots. A
 -- future venue's positions simply leave these NULL, the same way `pools`
--- would carry NULL DLMM columns if it were not split -- except here the
+-- would carry NULL bin AMM columns if it were not split -- except here the
 -- table is small and mutable rather than the high-volume table the split
 -- in 0002/0009 exists to protect, so the plan does not ask for one.
 CREATE TABLE paper_positions (

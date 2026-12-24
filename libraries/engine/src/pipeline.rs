@@ -1,5 +1,5 @@
 use chrono::{DateTime, Utc};
-use dlmm_math::{PoolState, RationaleItem, Venue, VenueId, VolEstimate};
+use lb_math::{PoolState, RationaleItem, Venue, VenueId, VolEstimate};
 use rust_decimal::Decimal;
 
 use crate::config::EngineConfig;
@@ -239,10 +239,10 @@ fn evaluate<V: Venue>(
 
     let fee_result = fee_forecast::evaluate(venue, &pool, &vol_estimate);
     let Ok((fee, fee_rationale)) = fee_result else {
-        rationale.push(dlmm_math::RationaleItem {
+        rationale.push(lb_math::RationaleItem {
             signal: "fee_forecast_computable".to_string(),
             observed: 0.0,
-            cmp: dlmm_math::Comparator::Ge,
+            cmp: lb_math::Comparator::Ge,
             threshold: 1.0,
             passed: false,
         });
@@ -332,7 +332,7 @@ fn evaluate<V: Venue>(
 #[cfg(test)]
 mod tests {
     use clap::Parser;
-    use dlmm_math::Dlmm;
+    use lb_math::BinAmm;
 
     use super::*;
     use crate::risk_gate::QuoteAsset;
@@ -368,7 +368,7 @@ mod tests {
     ) -> PipelineInput {
         PipelineInput {
             pool_address: "pool1".to_string(),
-            venue: VenueId::Dlmm,
+            venue: VenueId::BinAmm,
             bucket_start: now,
             now,
             latest_bar: OhlcBar {
@@ -448,7 +448,7 @@ mod tests {
         let mut screen_regime = committed_regime(now, Regime::V1);
         let screen_result = screen(
             healthy_v1_input(now, None),
-            &Dlmm,
+            &BinAmm,
             &mut screen_vol,
             &mut screen_regime,
             &cfg,
@@ -462,7 +462,7 @@ mod tests {
         let mut rank_regime = committed_regime(now, Regime::V1);
         let rank_result = rank(
             healthy_v1_input(now, Some(300_000.0)),
-            &Dlmm,
+            &BinAmm,
             &mut rank_vol,
             &mut rank_regime,
             &cfg,
@@ -517,7 +517,7 @@ mod tests {
 
         let result = rank(
             healthy_v1_input(now, Some(300_000.0)),
-            &Dlmm,
+            &BinAmm,
             &mut vol,
             &mut regime_state,
             &cfg,

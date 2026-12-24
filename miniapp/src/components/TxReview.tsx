@@ -133,7 +133,7 @@ export function TxReview({
       <div className={verification.ok ? "verify-ok" : "verify-fail"}>
         {verification.ok ? (
           <p>
-            Verified: the transaction bytes match this summary exactly ({verification.decoded.dlmmAction},{" "}
+            Verified: the transaction bytes match this summary exactly ({verification.decoded.lbAction},{" "}
             {verification.decoded.instructionCount} instruction(s)).
           </p>
         ) : (

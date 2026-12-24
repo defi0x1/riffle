@@ -25,7 +25,7 @@ fmt:
 provenance:
 	@./scripts/provenance-check.sh
 
-# Validates dlmm_tx's instruction builders against the real, deployed DLMM program -- not part
+# Validates lb_tx's instruction builders against the real, deployed bin AMM program -- not part
 # of `make test` because it needs a local validator or network access. See docs/validation.md.
 validate-onchain:
 	@./scripts/validate-onchain.sh

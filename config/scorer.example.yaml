@@ -114,7 +114,7 @@ top10_holder_share_max: 0.35
 top1_holder_share_max: 0.15
 # Token-2022 transfer-fee ceiling, in bps.
 transfer_fee_bps_max: 100
-# Minimum depth on another venue/CEX relative to DLMM depth.
+# Minimum depth on another venue/CEX relative to bin AMM depth.
 other_venue_min_depth_ratio: 0.20
 # A base-fee change inside this window fails the creator-behaviour check.
 creator_fee_change_window: 7d

@@ -3,13 +3,13 @@ use std::time::Duration;
 use async_trait::async_trait;
 use chrono::{DateTime, Datelike, Utc, Weekday};
 use common::Worker;
-use dlmm_math::{Dlmm, VenueId};
 use engine::Quality;
 use engine::regime::RegimeState;
 use engine::triggers::HistoryPoint;
 use engine::volatility::VolatilityState;
 use engine::{EngineConfig, PipelineInput, rank, screen};
 use eyre::WrapErr;
+use lb_math::{BinAmm, VenueId};
 use rust_decimal::prelude::ToPrimitive;
 use sqlx::PgPool;
 use storage::queries::{
@@ -70,7 +70,7 @@ impl IndicatorsWorker {
 
     async fn tick(&self) -> eyre::Result<()> {
         let now = Utc::now();
-        let universe = scoring_universe(&self.pool, venue::DLMM)
+        let universe = scoring_universe(&self.pool, venue::BIN_AMM)
             .await
             .wrap_err_with(|| "Loading scoring universe for indicators")?;
 
@@ -110,7 +110,7 @@ impl IndicatorsWorker {
         let regime_row = load_regime_state(
             &self.pool,
             &pool_meta.pool_address,
-            venue::DLMM,
+            venue::BIN_AMM,
             tf.as_str(),
         )
         .await
@@ -124,7 +124,7 @@ impl IndicatorsWorker {
         let vol_row = load_volatility_state(
             &self.pool,
             &pool_meta.pool_address,
-            venue::DLMM,
+            venue::BIN_AMM,
             tf.as_str(),
         )
         .await
@@ -164,7 +164,7 @@ impl IndicatorsWorker {
         let age_days = pipeline::age_days(pool_meta, now);
         let input = PipelineInput {
             pool_address: pool_meta.pool_address.clone(),
-            venue: VenueId::Dlmm,
+            venue: VenueId::BinAmm,
             bucket_start,
             now,
             latest_bar: assembled.latest_bar,
@@ -179,7 +179,7 @@ impl IndicatorsWorker {
             risk: pipeline::risk_gate_inputs(pool_meta, now),
             bin_step_bps: pool_meta.bin_step as u16,
             base_factor: pool_meta.base_factor.clamp(0, i32::from(u16::MAX)) as u16,
-            // Not carried by dlmm_pool_params; see storage::queries::scoring_universe.
+            // Not carried by lb_pool_params; see storage::queries::scoring_universe.
             base_fee_power_factor: 0,
             variable_fee_control: pool_meta.variable_fee_control.max(0) as u32,
             protocol_share: pool_meta.protocol_share_bps as f64 / 10_000.0,
@@ -211,7 +211,7 @@ impl IndicatorsWorker {
         let result = if is_watched {
             rank(
                 input,
-                &Dlmm,
+                &BinAmm,
                 &mut vol_state,
                 &mut regime_state,
                 &self.engine_cfg,
@@ -219,7 +219,7 @@ impl IndicatorsWorker {
         } else {
             screen(
                 input,
-                &Dlmm,
+                &BinAmm,
                 &mut vol_state,
                 &mut regime_state,
                 &self.engine_cfg,
@@ -230,7 +230,7 @@ impl IndicatorsWorker {
             &self.pool,
             &regime_state_to_row(
                 &pool_meta.pool_address,
-                venue::DLMM,
+                venue::BIN_AMM,
                 tf.as_str(),
                 &regime_state,
                 now,
@@ -242,7 +242,7 @@ impl IndicatorsWorker {
             &self.pool,
             &volatility_state_to_row(
                 &pool_meta.pool_address,
-                venue::DLMM,
+                venue::BIN_AMM,
                 tf.as_str(),
                 &vol_state,
                 now,
@@ -271,7 +271,7 @@ impl IndicatorsWorker {
             id: signal_id,
             ts: now,
             pool_address: pool_meta.pool_address.clone(),
-            venue: venue::DLMM,
+            venue: venue::BIN_AMM,
             timeframe: tf.as_str().to_string(),
             kind: "INFO".to_string(),
             regime: result.indicators.regime.map(|r| r.to_string()),
@@ -279,7 +279,7 @@ impl IndicatorsWorker {
             config_hash: config_hash(&self.engine_cfg),
             expires_at: None,
         };
-        let rationale = to_rationale_rows(signal_id, venue::DLMM, &result.rationale);
+        let rationale = to_rationale_rows(signal_id, venue::BIN_AMM, &result.rationale);
         insert_signal_with_rationale(&self.pool, &signal, &rationale)
             .await
             .wrap_err_with(|| "Persisting signal and rationale")?;

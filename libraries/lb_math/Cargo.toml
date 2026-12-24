@@ -1,0 +1,12 @@
+[package]
+name = "lb_math"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+thiserror = { workspace = true }
+
+[dev-dependencies]
+# NOTE: not yet in [workspace.dependencies] (root Cargo.toml has no `proptest` line).
+# Pinned directly here; worth hoisting to the workspace if another crate needs it too.
+proptest = "1"

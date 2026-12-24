@@ -24,7 +24,7 @@ pub struct NewPool {
 }
 
 #[derive(Clone, Debug)]
-pub struct NewDlmmPoolParams {
+pub struct NewLbPoolParams {
     pub pool_address: String,
     pub bin_step: i16,
     pub base_factor: i32,
@@ -90,13 +90,13 @@ pub async fn upsert_pool<'e, E: PgExecutor<'e>>(executor: E, row: &NewPool) -> e
     Ok(())
 }
 
-pub async fn upsert_dlmm_pool_params<'e, E: PgExecutor<'e>>(
+pub async fn upsert_lb_pool_params<'e, E: PgExecutor<'e>>(
     executor: E,
-    row: &NewDlmmPoolParams,
+    row: &NewLbPoolParams,
 ) -> eyre::Result<()> {
     sqlx::query!(
         r#"
-        INSERT INTO dlmm_pool_params (
+        INSERT INTO lb_pool_params (
             pool_address, bin_step, base_factor, filter_period, decay_period,
             reduction_factor, variable_fee_control, max_volatility_accumulator,
             collect_fee_mode, reward_mint_x, reward_mint_y
@@ -128,29 +128,29 @@ pub async fn upsert_dlmm_pool_params<'e, E: PgExecutor<'e>>(
     )
     .execute(executor)
     .await
-    .wrap_err_with(|| format!("Upserting dlmm_pool_params for {}", row.pool_address))?;
+    .wrap_err_with(|| format!("Upserting lb_pool_params for {}", row.pool_address))?;
 
     Ok(())
 }
 
-// A pool should never be visible in `pools` without its DLMM satellite row, and vice versa, so
+// A pool should never be visible in `pools` without its bin AMM satellite row, and vice versa, so
 // discovery writes both inside one transaction.
-pub async fn upsert_dlmm_pool(
+pub async fn upsert_lb_pool(
     pool: &sqlx::PgPool,
     shared: &NewPool,
-    params: &NewDlmmPoolParams,
+    params: &NewLbPoolParams,
 ) -> eyre::Result<()> {
     let mut tx = pool
         .begin()
         .await
-        .wrap_err_with(|| "Starting dlmm pool upsert transaction")?;
+        .wrap_err_with(|| "Starting bin AMM pool upsert transaction")?;
 
     upsert_pool(&mut *tx, shared).await?;
-    upsert_dlmm_pool_params(&mut *tx, params).await?;
+    upsert_lb_pool_params(&mut *tx, params).await?;
 
     tx.commit()
         .await
-        .wrap_err_with(|| "Committing dlmm pool upsert transaction")?;
+        .wrap_err_with(|| "Committing bin AMM pool upsert transaction")?;
 
     Ok(())
 }
@@ -161,12 +161,12 @@ mod tests {
     use crate::test_support::test_pool;
     use chrono::Utc;
 
-    fn sample(pool_address: &str) -> (NewPool, NewDlmmPoolParams) {
+    fn sample(pool_address: &str) -> (NewPool, NewLbPoolParams) {
         let now = Utc::now();
         (
             NewPool {
                 pool_address: pool_address.to_string(),
-                venue: crate::types::venue::DLMM,
+                venue: crate::types::venue::BIN_AMM,
                 token_x: "So11111111111111111111111111111111111111112".to_string(),
                 token_y: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v".to_string(),
                 base_fee_bps: Decimal::new(100, 2),
@@ -182,7 +182,7 @@ mod tests {
                 tags: vec![],
                 updated_at: now,
             },
-            NewDlmmPoolParams {
+            NewLbPoolParams {
                 pool_address: pool_address.to_string(),
                 bin_step: 20,
                 base_factor: 10_000,
@@ -199,12 +199,12 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_upsert_dlmm_pool_is_idempotent() {
+    async fn test_upsert_lb_pool_is_idempotent() {
         let pool = test_pool().await;
         let (shared, params) = sample("pool_upsert_idempotent");
 
-        upsert_dlmm_pool(&pool, &shared, &params).await.unwrap();
-        upsert_dlmm_pool(&pool, &shared, &params).await.unwrap();
+        upsert_lb_pool(&pool, &shared, &params).await.unwrap();
+        upsert_lb_pool(&pool, &shared, &params).await.unwrap();
 
         let count = sqlx::query_scalar!(
             "SELECT count(*) FROM pools WHERE pool_address = $1",

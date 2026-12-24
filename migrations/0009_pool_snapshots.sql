@@ -1,7 +1,7 @@
 -- Same shared/satellite split as 0002, applied to state.
--- pool_snapshots holds what is true of any AMM's state; dlmm_pool_state
--- holds what only DLMM has (active bin, the volatility accumulator triple).
--- A DAMM v2 satellite (sqrt price bounds, its own accumulator shape) is a
+-- pool_snapshots holds what is true of any AMM's state; lb_pool_state
+-- holds what only bin AMM has (active bin, the volatility accumulator triple).
+-- A ranged AMM satellite (sqrt price bounds, its own accumulator shape) is a
 -- later CREATE TABLE against the same pool_snapshots rows.
 
 -- Pool state sampled on every on-chain account update for the pool, forced
@@ -33,12 +33,12 @@ SELECT create_hypertable(
 
 CREATE INDEX idx_pool_snapshots_pool_ts ON pool_snapshots (pool_address, ts DESC);
 
--- DLMM-only state. No FK back to pool_snapshots: TimescaleDB requires a
+-- bin AMM-only state. No FK back to pool_snapshots: TimescaleDB requires a
 -- unique index on a hypertable to include its time-partitioning column, so
 -- a clean (pool_address, ts) FK across two independently-chunked
 -- hypertables buys nothing a shared write path does not already give us,
 -- and would block dropping old chunks under the retention policy.
-CREATE TABLE dlmm_pool_state (
+CREATE TABLE lb_pool_state (
     ts                          TIMESTAMPTZ NOT NULL,
     pool_address                 TEXT NOT NULL REFERENCES pools (pool_address),
     active_bin_id                 INTEGER NOT NULL,
@@ -56,6 +56,6 @@ CREATE TABLE dlmm_pool_state (
 );
 
 SELECT create_hypertable(
-    'dlmm_pool_state', 'ts',
+    'lb_pool_state', 'ts',
     chunk_time_interval => INTERVAL '1 day'
 );

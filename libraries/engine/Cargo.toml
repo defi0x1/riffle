@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 
 [dependencies]
-dlmm_math = { workspace = true }
+lb_math = { workspace = true }
 eyre = { workspace = true }
 clap = { workspace = true }
 serde = { workspace = true }

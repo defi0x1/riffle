@@ -108,7 +108,7 @@ What it checks, for every transaction, before ever prompting for a passphrase:
    resolved -- an ALT loads extra accounts from an on-chain table this app has not read, and
    trusting it would mean trusting the same untrusted source (the backend, or its RPC) that named
    the table in the first place. None of this app's flows need one.
-2. **Every instruction's program id is on a fixed allow-list**: the DLMM program, ComputeBudget,
+2. **Every instruction's program id is on a fixed allow-list**: the bin AMM program, ComputeBudget,
    System, SPL Token, Token-2022, and the associated-token-account program -- nothing else, ever
    (`src/solana/constants.ts`'s `ALLOWED_PROGRAM_IDS`).
 3. **Every required signer is accounted for.** The only accounts a transaction may require a
@@ -116,7 +116,7 @@ What it checks, for every transaction, before ever prompting for a passphrase:
    ephemeral position keypair. A transaction that requires any other signer is refused, and a
    transaction that does *not* require this wallet's own signature at all is refused too (a sign
    something is being routed around the check entirely).
-4. **Exactly one DLMM instruction**, identified by its Anchor discriminator (computed at
+4. **Exactly one bin AMM instruction**, identified by its Anchor discriminator (computed at
    verification time via `sha256("global:<name>")`, not hard-coded as a byte literal, so the check
    stays self-verifying against its own description), and it must be the instruction the approved
    summary's action kind implies -- `add-liquidity` must compile to `add_liquidity_by_strategy2`,
@@ -303,7 +303,7 @@ backed by `package-lock.json`.
   hundred KB of wordlists for one screen's input validation, in a bundle whose entire justification
   for staying small is that every dependency in it can read the user's key. The heuristic's real
   limitations are documented in that file rather than hidden behind a false sense of rigor.
-- **A generic borsh library** -- the five DLMM instruction argument layouts this app ever decodes
+- **A generic borsh library** -- the five bin AMM instruction argument layouts this app ever decodes
   are small and fixed (`src/verify/decode.ts`); a ~150-line hand-rolled byte-cursor reader is more
   auditable here than a general deserializer would be for five shapes.
 - **@noble/curves / a dedicated SLIP-0010 package** -- `@solana/web3.js`'s own `Keypair.fromSeed`

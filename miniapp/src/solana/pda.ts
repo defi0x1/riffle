@@ -5,7 +5,7 @@ import {
   BIN_ARRAY_BITMAP_SEED,
   BIN_ARRAY_SEED,
   DEFAULT_BITMAP_BIN_ARRAY_RANGE,
-  DLMM_PROGRAM_ID,
+  LB_PROGRAM_ID,
   EVENT_AUTHORITY_SEED,
   MAX_BIN_PER_ARRAY,
 } from "./constants";
@@ -38,13 +38,13 @@ export function binIdToBinArrayIndex(binId: number): number {
 }
 
 export function eventAuthority(): PublicKey {
-  return PublicKey.findProgramAddressSync([EVENT_AUTHORITY_SEED], DLMM_PROGRAM_ID)[0];
+  return PublicKey.findProgramAddressSync([EVENT_AUTHORITY_SEED], LB_PROGRAM_ID)[0];
 }
 
 export function binArray(lbPair: PublicKey, index: number): PublicKey {
   return PublicKey.findProgramAddressSync(
     [BIN_ARRAY_SEED, lbPair.toBytes(), le64(BigInt(index))],
-    DLMM_PROGRAM_ID,
+    LB_PROGRAM_ID,
   )[0];
 }
 
@@ -73,7 +73,7 @@ export function binArrayBitmapExtensionRequired(lowerBinId: number, upperBinId: 
 export function binArrayBitmapExtension(lbPair: PublicKey): PublicKey {
   return PublicKey.findProgramAddressSync(
     [BIN_ARRAY_BITMAP_SEED, lbPair.toBytes()],
-    DLMM_PROGRAM_ID,
+    LB_PROGRAM_ID,
   )[0];
 }
 
@@ -85,12 +85,12 @@ export function optionalBinArrayBitmapExtension(
 ): PublicKey {
   return binArrayBitmapExtensionRequired(lowerBinId, upperBinId)
     ? binArrayBitmapExtension(lbPair)
-    : DLMM_PROGRAM_ID;
+    : LB_PROGRAM_ID;
 }
 
 /** A pool's token reserve vault: PDA of [lb_pair, mint], no seed prefix. */
 export function reserve(lbPair: PublicKey, mint: PublicKey): PublicKey {
-  return PublicKey.findProgramAddressSync([lbPair.toBytes(), mint.toBytes()], DLMM_PROGRAM_ID)[0];
+  return PublicKey.findProgramAddressSync([lbPair.toBytes(), mint.toBytes()], LB_PROGRAM_ID)[0];
 }
 
 /** Standard SPL associated-token-account derivation, valid for both the Token and Token-2022

@@ -67,9 +67,9 @@ pub struct RpcConfig {
     #[arg(long, env, value_parser = humantime::parse_duration, default_value = "600s")]
     pub poll_interval_universe: Duration,
 
-    /// Base URL of Meteora's public data API, used for tier-0 flow metrics (volume, fees,
+    /// Base URL of the market-data API, used for tier-0 flow metrics (volume, fees,
     /// TVL) since RPC alone cannot supply them affordably.
-    #[arg(long, env, default_value = "https://dlmm.datapi.meteora.ag")]
+    #[arg(long, env)]
     pub datapi_url: String,
 
     /// Page size for datapi `/pools` requests. The API ignores `limit`/`per_page`; 500 is

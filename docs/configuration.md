@@ -108,7 +108,7 @@ Controls the two-stage screen/rank split described in [`docs/architecture.md`](a
 | `--rpc-url` / `RPC_URL` | string | none | **yes when `backend=rpc`** | Missing: startup fails (`clap` required-argument error) when the rpc backend is selected -- the field is always declared required at the `RpcConfig` level, so it is required by `clap` even when `backend=geyser`, since `clap` does not do conditional-required across flattened groups. In practice: always set `RPC_URL`, whichever backend you run. Wrong/unreachable endpoint: every RPC call fails and retries per `max-retries`, then the tick logs an error and tries again next interval -- the process does not exit. |
 | `--poll-interval-state` / `POLL_INTERVAL_STATE` | duration | `15s` | no | Poll cadence for tier-1 pool + bin state over RPC. Lower increases cost roughly linearly; the code comment notes the marginal benefit below 10s is small. |
 | `--poll-interval-universe` / `POLL_INTERVAL_UNIVERSE` | duration | `600s` | no | Cadence of the full `getProgramAccounts` universe scan. This is the only place `gPA` is called; set it well above your provider's `gPA` rate limit or every scan fails. |
-| `--datapi-url` / `DATAPI_URL` | string | `https://dlmm.datapi.meteora.ag` | no | Base URL for Meteora's public data API, the source of tier-0 flow metrics (volume/fees/TVL) on the rpc backend. Wrong URL: `flow_metrics` calls fail and tier-0 pools keep stale/absent flow data; does not crash the process. |
+| `--datapi-url` / `DATAPI_URL` | string | none | yes | Base URL for the market-data API, the source of tier-0 flow metrics (volume/fees/TVL) on the rpc backend. Wrong URL: `flow_metrics` calls fail and tier-0 pools keep stale/absent flow data; does not crash the process. |
 | `--datapi-page-size` / `DATAPI_PAGE_SIZE` | u32 | `500` | no | Page size for `/pools` requests; the API ignores `limit`/`per_page` beyond what has been observed to work. Larger than the API tolerates likely truncates or errors per-page, silently reducing universe coverage. |
 | `--negative-cache-ttl` / `NEGATIVE_CACHE_TTL` | duration | `30s` | no | How long a "pool not present in datapi" result is cached before re-checking. Too long delays noticing a newly-listed pool; too short defeats the point of the cache (repeated full page walks for a pool that plainly does not exist yet). |
 | `--max-concurrent-rpc` / `MAX_CONCURRENT_RPC` | usize | `8` | no | Cap on outbound RPC calls in flight. Too high risks provider rate-limiting or connection exhaustion; too low under-utilises the poll interval budget. |
@@ -197,7 +197,7 @@ Per-regime fields follow a fixed naming pattern: `_s` (Stable), `_v1` (establish
 | `--top10-holder-share-max` / `TOP10_HOLDER_SHARE_MAX` | `0.35` | Top-10 holder share ceiling (when holder data is available). |
 | `--top1-holder-share-max` / `TOP1_HOLDER_SHARE_MAX` | `0.15` | Single-wallet holder share ceiling. |
 | `--transfer-fee-bps-max` / `TRANSFER_FEE_BPS_MAX` | `100` (u16) | Token-2022 transfer-fee ceiling, in bps. |
-| `--other-venue-min-depth-ratio` / `OTHER_VENUE_MIN_DEPTH_RATIO` | `0.20` | Minimum depth on another venue/CEX relative to DLMM depth. |
+| `--other-venue-min-depth-ratio` / `OTHER_VENUE_MIN_DEPTH_RATIO` | `0.20` | Minimum depth on another venue/CEX relative to bin AMM depth. |
 | `--creator-fee-change-window` / `CREATOR_FEE_CHANGE_WINDOW` | `7d` | A base-fee change inside this window fails the creator-behaviour check. |
 | `--wash-signer-volume-share-max` / `WASH_SIGNER_VOLUME_SHARE_MAX` | `0.40` | Ceiling on 24h volume share from the top wash-screen signers. |
 | `--wash-signer-count` / `WASH_SIGNER_COUNT` | `5` (u32) | Number of signers the wash-screen share is measured over. |
@@ -311,7 +311,7 @@ Like `indexer` and `scorer`, `crawler` calls `storage::run_migrations` on startu
 entirely under `--dry-run`), so it does not need `make migrate` to have run first either.
 
 `crawler` writes only `swaps` and `liquidity_events` from decoded transaction history --
-it has no path to backfill `pool_snapshots`/`dlmm_pool_state`/`bin_states`/`active_bin_snapshots`,
+it has no path to backfill `pool_snapshots`/`lb_pool_state`/`bin_states`/`active_bin_snapshots`,
 since those need account *state* at a past slot, which a signature walk cannot reconstruct without
 an archival RPC node. See [`docs/operations.md`](operations.md) for how this fits into recovering
 an ingestion gap.

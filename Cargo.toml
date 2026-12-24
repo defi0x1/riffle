@@ -12,19 +12,16 @@ common = { path = "libraries/common" }
 logger = { path = "libraries/logger" }
 metrics = { path = "libraries/metrics" }
 source = { path = "libraries/source" }
-dlmm_decode = { path = "libraries/dlmm_decode" }
-dlmm_math = { path = "libraries/dlmm_math" }
-dlmm_tx = { path = "libraries/dlmm_tx" }
+lb_decode = { path = "libraries/lb_decode" }
+lb_math = { path = "libraries/lb_math" }
+lb_tx = { path = "libraries/lb_tx" }
 storage = { path = "libraries/storage" }
 engine = { path = "libraries/engine" }
 
 # Solana
 #
-# dlmm_decode carries our own account/event/constant definitions derived from the public IDL
-# (MeteoraAg/dlmm-sdk, https://raw.githubusercontent.com/MeteoraAg/dlmm-sdk/main/idls/dlmm.json)
-# rather than depending on the program's source crate -- MeteoraAg/dlmm-sdk removed the
-# on-chain program source from its history in March 2025 and has published only the client SDK
-# since, so there is no public crate to depend on.
+# lb_decode carries our own account/event/constant definitions derived from the public IDL
+# rather than depending on the program's source crate, which is no longer published.
 solana-rpc-client = "2.1"
 solana-rpc-client-api = "2.1"
 solana-sdk = "2.1"

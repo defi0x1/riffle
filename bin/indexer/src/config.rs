@@ -41,8 +41,8 @@ pub mod health {
     pub const SLOT_TIME_SECS: f64 = 0.4;
 }
 
-// DLMM's `collect_fee_mode` is not yet surfaced by the account decoder (see
-// dlmm_decode::PoolState). 0 is the mode every pool observed so far uses; recorded here
+// bin AMM's `collect_fee_mode` is not yet surfaced by the account decoder (see
+// lb_decode::PoolState). 0 is the mode every pool observed so far uses; recorded here
 // rather than inline so the placeholder is visible and searchable.
 pub const DEFAULT_COLLECT_FEE_MODE: i16 = 0;
 

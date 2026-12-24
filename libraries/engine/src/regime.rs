@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use chrono::{DateTime, Utc};
 use clap::Parser;
-use dlmm_math::{Comparator, RationaleItem};
+use lb_math::{Comparator, RationaleItem};
 
 use crate::indicators::Regime;
 use crate::rationale;

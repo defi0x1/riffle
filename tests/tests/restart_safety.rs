@@ -41,7 +41,7 @@ async fn test_regime_hysteresis_survives_a_restart() {
     integration::ensure_pool(&pool, pool_address).await;
     integration::reset_pool_fixture(&pool, pool_address).await;
 
-    let venue = storage::types::venue::DLMM;
+    let venue = storage::types::venue::BIN_AMM;
     let timeframe = "1h";
     let now = integration::fixture_time();
 
@@ -86,7 +86,7 @@ async fn test_volatility_state_survives_a_restart() {
     integration::ensure_pool(&pool, pool_address).await;
     integration::reset_pool_fixture(&pool, pool_address).await;
 
-    let venue = storage::types::venue::DLMM;
+    let venue = storage::types::venue::BIN_AMM;
     let timeframe = "1h";
     let now = integration::fixture_time();
 
@@ -127,7 +127,7 @@ async fn test_regime_state_upsert_advances_hysteresis_across_a_restart() {
     integration::ensure_pool(&pool, pool_address).await;
     integration::reset_pool_fixture(&pool, pool_address).await;
 
-    let venue = storage::types::venue::DLMM;
+    let venue = storage::types::venue::BIN_AMM;
     let timeframe = "1h";
     let now = integration::fixture_time();
 

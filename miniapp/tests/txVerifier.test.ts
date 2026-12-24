@@ -12,16 +12,16 @@ import { describe, expect, it } from "vitest";
 import type { ExpectedAction } from "../src/verify/types";
 import { verifyTransaction } from "../src/verify/txVerifier";
 import { loadFixture } from "./support/fixtures";
-import { extractDlmmInstruction, substituteAccount } from "./support/mutate";
+import { extractLbInstruction, substituteAccount } from "./support/mutate";
 
 /**
  * Verifier behaviours that apply across every action kind -- allow-listed programs, unexpected
- * signers, address lookup tables, malformed bytes -- rather than to one specific DLMM
+ * signers, address lookup tables, malformed bytes -- rather than to one specific bin AMM
  * instruction's own fields. Those per-instruction checks (tampered amounts, substituted pools,
  * swapped discriminators, and so on, for each of the five operations) live in
- * tests/dlmmFixtures.test.ts instead, run against the real Rust-built fixture for every
+ * tests/lbFixtures.test.ts instead, run against the real Rust-built fixture for every
  * operation. Here, one genuine fixture per describe block is enough to exercise a behaviour that
- * doesn't depend on which DLMM instruction is inside it.
+ * doesn't depend on which bin AMM instruction is inside it.
  */
 
 const DUMMY_BLOCKHASH = new PublicKey(new Uint8Array(32)).toBase58();
@@ -49,8 +49,8 @@ describe("verifyTransaction: generic behaviours (genuine add-liquidity fixture)"
     // The genuine fixture's own token-X destination account, redirected to an unrelated
     // address -- models a backend that sends the deposit to an attacker-controlled token
     // account while every other field (owner, pool, amounts) still looks exactly as shown.
-    const dlmmIx = extractDlmmInstruction(fixture.bytes);
-    const userX = dlmmIx.keys[3];
+    const lbIx = extractLbInstruction(fixture.bytes);
+    const userX = lbIx.keys[3];
     if (!userX) throw new Error("fixture's add-liquidity instruction is missing its token X account");
     const rogueAta = Keypair.generate().publicKey;
     const mutated = substituteAccount(fixture.bytes, userX.pubkey, rogueAta);
@@ -60,21 +60,21 @@ describe("verifyTransaction: generic behaviours (genuine add-liquidity fixture)"
   });
 
   it("refuses to sign when an instruction targets a program not on the allow-list", () => {
-    const dlmmIx = extractDlmmInstruction(fixture.bytes);
+    const lbIx = extractLbInstruction(fixture.bytes);
     const rogueProgram = Keypair.generate().publicKey;
     const rogueIx = new TransactionInstruction({
       keys: [{ pubkey: wallet, isSigner: true, isWritable: true }],
       programId: rogueProgram,
       data: Buffer.from([1, 2, 3]),
     });
-    const bytes = compileUnsigned([dlmmIx, rogueIx], wallet);
+    const bytes = compileUnsigned([lbIx, rogueIx], wallet);
     const result = verifyTransaction(bytes, { walletPubkey: wallet, expected });
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.reason).toMatch(/allow-list/);
   });
 
   it("refuses a transaction that requires an unexpected extra signer", () => {
-    const dlmmIx = extractDlmmInstruction(fixture.bytes);
+    const lbIx = extractLbInstruction(fixture.bytes);
     const extraSigner = Keypair.generate().publicKey;
     const decoyIx = new TransactionInstruction({
       keys: [
@@ -84,17 +84,17 @@ describe("verifyTransaction: generic behaviours (genuine add-liquidity fixture)"
       programId: SystemProgram.programId,
       data: Buffer.alloc(0),
     });
-    const bytes = compileUnsigned([dlmmIx, decoyIx], wallet);
+    const bytes = compileUnsigned([lbIx, decoyIx], wallet);
     const result = verifyTransaction(bytes, { walletPubkey: wallet, expected });
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.reason).toMatch(/unexpected signer/);
   });
 
   it("refuses a transaction that uses an address lookup table", () => {
-    const dlmmIx = extractDlmmInstruction(fixture.bytes);
+    const lbIx = extractLbInstruction(fixture.bytes);
     const legacyMessage = new TransactionMessage({
       payerKey: wallet,
-      instructions: [dlmmIx],
+      instructions: [lbIx],
       recentBlockhash: DUMMY_BLOCKHASH,
     }).compileToLegacyMessage();
 

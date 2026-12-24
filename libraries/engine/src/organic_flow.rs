@@ -1,5 +1,5 @@
 use clap::Parser;
-use dlmm_math::RationaleItem;
+use lb_math::RationaleItem;
 
 use crate::rationale;
 
@@ -39,28 +39,28 @@ pub struct OrganicFlowOutput {
 
 /// Organic-flow stage: blend the three estimators, then shrink toward the class prior.
 /// `phi_time` degrades to the `n_trades = 0` case when the ingestion backend has no
-/// swap-level data -- that degradation happens in [`dlmm_math::phi_org_blend`] itself;
+/// swap-level data -- that degradation happens in [`lb_math::phi_org_blend`] itself;
 /// this stage just records whether it was available this tick.
 pub fn evaluate(
     input: &OrganicFlowInput,
     cfg: &OrganicFlowConfig,
 ) -> (OrganicFlowOutput, Vec<RationaleItem>) {
-    let phi_mech = dlmm_math::phi_mech(
+    let phi_mech = lb_math::phi_mech(
         input.sigma_d,
         input.bin_step,
         input.active_bin_liquidity,
         input.c_fill,
         input.vol_24h,
     );
-    let phi_size = dlmm_math::phi_size(&input.trade_sizes);
+    let phi_size = lb_math::phi_size(&input.trade_sizes);
 
-    let phi_obs = dlmm_math::phi_org_blend(
+    let phi_obs = lb_math::phi_org_blend(
         input.phi_time,
         input.n_trades,
         phi_mech,
         phi_size.unwrap_or(phi_mech),
     );
-    let phi_org = dlmm_math::shrink_phi_org(
+    let phi_org = lb_math::shrink_phi_org(
         phi_obs,
         input.n_trades,
         cfg.default_sample_variance,

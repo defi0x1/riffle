@@ -3,7 +3,7 @@ use eyre::WrapErr;
 use rust_decimal::Decimal;
 use sqlx::PgPool;
 
-// Everything the pipeline needs to screen or rank a pool, in one row: pool + DLMM params +
+// Everything the pipeline needs to screen or rank a pool, in one row: pool + bin AMM params +
 // both mints' risk-relevant fields. Two LEFT JOINs rather than a second round trip per pool --
 // this query already runs over the whole universe.
 #[derive(Clone, Debug)]
@@ -50,7 +50,7 @@ pub async fn scoring_universe(pool: &PgPool, venue: i16) -> eyre::Result<Vec<Poo
             ty.mint_authority AS y_mint_authority, ty.freeze_authority AS y_freeze_authority,
             ty.top10_share AS y_top10_share, ty.top1_share AS y_top1_share
         FROM pools p
-        JOIN dlmm_pool_params d ON d.pool_address = p.pool_address
+        JOIN lb_pool_params d ON d.pool_address = p.pool_address
         LEFT JOIN tokens tx ON tx.mint = p.token_x
         LEFT JOIN tokens ty ON ty.mint = p.token_y
         WHERE p.venue = $1

@@ -361,7 +361,7 @@ mod tests {
             wallet_address: wallet.to_string(),
             position_id: None,
             pool_address: pool_address.to_string(),
-            venue: crate::types::venue::DLMM,
+            venue: crate::types::venue::BIN_AMM,
             action: intent_action::OPEN,
             idempotency_key: idem.to_string(),
             unsigned_tx_base64: "dW5zaWduZWQ=".to_string(),

@@ -76,7 +76,7 @@ pub async fn balances(
         .map_err(|e| ApiError::Internal(eyre::eyre!("Fetching SOL balance: {e}")))?;
 
     let mut tokens = Vec::new();
-    for program_id in [dlmm_tx::TOKEN_PROGRAM_ID, dlmm_tx::TOKEN_2022_PROGRAM_ID] {
+    for program_id in [lb_tx::TOKEN_PROGRAM_ID, lb_tx::TOKEN_2022_PROGRAM_ID] {
         let accounts = state
             .rpc
             .get_token_accounts_by_owner(&pubkey, TokenAccountsFilter::ProgramId(program_id))

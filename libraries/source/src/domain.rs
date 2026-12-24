@@ -1,6 +1,6 @@
 use solana_sdk::pubkey::Pubkey;
 
-use dlmm_decode::{BinArrayState, DecodedEvent, PoolState};
+use lb_decode::{BinArrayState, DecodedEvent, PoolState};
 
 /// A pool discovered via enumeration. RPC discovery reads a zero-length data slice, so
 /// nothing beyond the address and the slot it was seen at is available here -- state and

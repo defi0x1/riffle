@@ -1,6 +1,6 @@
 //! The five build-tx handlers: open, add, remove, claim, close. Each one authenticates,
 //! resolves the caller's own wallet, validates and risk-gates the request, reads live chain
-//! state, builds unsigned instructions via `dlmm_tx`, compiles and simulates the transaction,
+//! state, builds unsigned instructions via `lb_tx`, compiles and simulates the transaction,
 //! and records a transaction_intent before returning -- matching items 2 and 3 of this task.
 //!
 //! Only `open-position` and `add-liquidity` pass through the pool risk gate
@@ -23,8 +23,8 @@ use crate::error::ApiError;
 use crate::state::AppState;
 use crate::{risk, rpc_ext, tx_build, wallet_resolve};
 
-fn compute_budget_config(state: &AppState) -> dlmm_tx::ComputeBudgetConfig {
-    dlmm_tx::ComputeBudgetConfig {
+fn compute_budget_config(state: &AppState) -> lb_tx::ComputeBudgetConfig {
+    lb_tx::ComputeBudgetConfig {
         unit_limit: Some(state.config.compute_unit_limit),
         unit_price_micro_lamports: if state.config.compute_unit_price_micro_lamports > 0 {
             Some(state.config.compute_unit_price_micro_lamports)
@@ -68,8 +68,8 @@ pub async fn open_position(
             )
         })?;
 
-    let instructions = dlmm_tx::build_open_position(
-        &dlmm_tx::OpenPositionParams {
+    let instructions = lb_tx::build_open_position(
+        &lb_tx::OpenPositionParams {
             lb_pair,
             owner: wallet_pubkey,
             payer: wallet_pubkey,
@@ -202,8 +202,8 @@ pub async fn add_liquidity(
         ));
     }
 
-    let instructions = dlmm_tx::build_add_liquidity_by_strategy(
-        &dlmm_tx::AddLiquidityByStrategyParams {
+    let instructions = lb_tx::build_add_liquidity_by_strategy(
+        &lb_tx::AddLiquidityByStrategyParams {
             lb_pair,
             position: position_pubkey,
             position_lower_bin_id: live_position.lower_bin_id,
@@ -222,7 +222,7 @@ pub async fn add_liquidity(
             // behaviour exactly (not a "corrected" unit conversion) is what actually round-trips
             // through the client's own signing check.
             max_active_bin_slippage: req.max_active_bin_slippage_bps,
-            strategy_type: dlmm_tx::StrategyType::SpotBalanced,
+            strategy_type: lb_tx::StrategyType::SpotBalanced,
             favor_token_x: false,
             min_bin_id: req.min_bin_id,
             max_bin_id: req.max_bin_id,
@@ -351,8 +351,8 @@ pub async fn remove_liquidity(
         ));
     }
 
-    let instructions = dlmm_tx::build_remove_liquidity_by_range(
-        &dlmm_tx::RemoveLiquidityByRangeParams {
+    let instructions = lb_tx::build_remove_liquidity_by_range(
+        &lb_tx::RemoveLiquidityByRangeParams {
             lb_pair,
             position: position_pubkey,
             position_lower_bin_id: live_position.lower_bin_id,
@@ -484,8 +484,8 @@ pub async fn claim_fees(
     let (estimated_fees_x, estimated_fees_y) =
         rpc_ext::pending_fees_in_range(&live_position, req.min_bin_id, req.max_bin_id);
 
-    let instructions = dlmm_tx::build_claim_fee(
-        &dlmm_tx::ClaimFeeParams {
+    let instructions = lb_tx::build_claim_fee(
+        &lb_tx::ClaimFeeParams {
             lb_pair,
             position: position_pubkey,
             position_lower_bin_id: live_position.lower_bin_id,
@@ -599,11 +599,11 @@ pub async fn close_position(
         ));
     }
 
-    // close_position2 does not itself check for zero liquidity/fees (see dlmm_tx's own doc
+    // close_position2 does not itself check for zero liquidity/fees (see lb_tx's own doc
     // comment on build_close_position) -- if this position still holds either, the simulation
     // below catches it and reports it in `simulation`, the same as any other on-chain refusal.
-    let instructions = dlmm_tx::build_close_position(
-        &dlmm_tx::ClosePositionParams {
+    let instructions = lb_tx::build_close_position(
+        &lb_tx::ClosePositionParams {
             position: position_pubkey,
             owner: wallet_pubkey,
             rent_receiver: wallet_pubkey,

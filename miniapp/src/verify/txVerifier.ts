@@ -4,10 +4,10 @@ import {
   ALLOWED_PROGRAM_IDS,
   ASSOCIATED_TOKEN_PROGRAM_ID,
   COMPUTE_BUDGET_PROGRAM_ID,
-  DLMM_PROGRAM_ID,
+  LB_PROGRAM_ID,
   MEMO_PROGRAM_ID,
   SYSTEM_PROGRAM_ID,
-  identifyDlmmInstruction,
+  identifyLbInstruction,
 } from "../solana/constants";
 import {
   associatedTokenAddress,
@@ -142,8 +142,8 @@ function verifyOpenPosition(
   if (args.lowerBinId !== expected.lowerBinId) return "lower bin id does not match what was shown";
   if (args.width !== expected.width) return "position width does not match what was shown";
 
-  const [payer, position, lbPair, owner, systemProgram, evtAuthority, dlmmSelf] = ix.accounts;
-  if (ix.accounts.length !== 7 || !payer || !position || !lbPair || !owner || !systemProgram || !evtAuthority || !dlmmSelf) {
+  const [payer, position, lbPair, owner, systemProgram, evtAuthority, lbSelf] = ix.accounts;
+  if (ix.accounts.length !== 7 || !payer || !position || !lbPair || !owner || !systemProgram || !evtAuthority || !lbSelf) {
     return "unexpected account list for open-position";
   }
   if (!pkEq(payer, wallet)) return "payer is not this wallet";
@@ -152,7 +152,7 @@ function verifyOpenPosition(
   if (!pkEq(owner, wallet)) return "owner is not this wallet";
   if (!pkEq(systemProgram, SYSTEM_PROGRAM_ID)) return "wrong system program account";
   if (!pkEq(evtAuthority, eventAuthority())) return "wrong event-authority account";
-  if (!pkEq(dlmmSelf, DLMM_PROGRAM_ID)) return "wrong self-referenced program account";
+  if (!pkEq(lbSelf, LB_PROGRAM_ID)) return "wrong self-referenced program account";
   return null;
 }
 
@@ -172,8 +172,8 @@ function verifyAddLiquidity(
     return "deposit range extends outside this position's own bin range";
   }
 
-  const [position, lbPair, bitmapExt, userX, userY, reserveX, reserveY, mintX, mintY, owner, tokenProgX, tokenProgY, evtAuthority, dlmmSelf, ...binArrays] = ix.accounts;
-  if (!position || !lbPair || !bitmapExt || !userX || !userY || !reserveX || !reserveY || !mintX || !mintY || !owner || !tokenProgX || !tokenProgY || !evtAuthority || !dlmmSelf) {
+  const [position, lbPair, bitmapExt, userX, userY, reserveX, reserveY, mintX, mintY, owner, tokenProgX, tokenProgY, evtAuthority, lbSelf, ...binArrays] = ix.accounts;
+  if (!position || !lbPair || !bitmapExt || !userX || !userY || !reserveX || !reserveY || !mintX || !mintY || !owner || !tokenProgX || !tokenProgY || !evtAuthority || !lbSelf) {
     return "unexpected account list for add-liquidity";
   }
   if (!pkEq(position, expected.position)) return "position account does not match the one this wallet controls";
@@ -186,7 +186,7 @@ function verifyAddLiquidity(
   if (!pkEq(reserveX, reserve(lbPair, mintX)) || !pkEq(reserveY, reserve(lbPair, mintY))) return "wrong pool reserve account";
   if (!pkEq(owner, wallet)) return "owner is not this wallet";
   if (!pkEq(evtAuthority, eventAuthority())) return "wrong event-authority account";
-  if (!pkEq(dlmmSelf, DLMM_PROGRAM_ID)) return "wrong self-referenced program account";
+  if (!pkEq(lbSelf, LB_PROGRAM_ID)) return "wrong self-referenced program account";
 
   const expectedBinArrays = binArraysCoveringRange(lbPair, args.minBinId, args.maxBinId);
   if (binArrays.length !== expectedBinArrays.length || !binArrays.every((b, i) => pkEq(b, expectedBinArrays[i] as PublicKey))) {
@@ -207,8 +207,8 @@ function verifyRemoveLiquidity(
     return "withdrawal range extends outside this position's own bin range";
   }
 
-  const [position, lbPair, bitmapExt, userX, userY, reserveX, reserveY, mintX, mintY, owner, tokenProgX, tokenProgY, memoProgram, evtAuthority, dlmmSelf, ...binArrays] = ix.accounts;
-  if (!position || !lbPair || !bitmapExt || !userX || !userY || !reserveX || !reserveY || !mintX || !mintY || !owner || !tokenProgX || !tokenProgY || !memoProgram || !evtAuthority || !dlmmSelf) {
+  const [position, lbPair, bitmapExt, userX, userY, reserveX, reserveY, mintX, mintY, owner, tokenProgX, tokenProgY, memoProgram, evtAuthority, lbSelf, ...binArrays] = ix.accounts;
+  if (!position || !lbPair || !bitmapExt || !userX || !userY || !reserveX || !reserveY || !mintX || !mintY || !owner || !tokenProgX || !tokenProgY || !memoProgram || !evtAuthority || !lbSelf) {
     return "unexpected account list for remove-liquidity";
   }
   if (!pkEq(position, expected.position)) return "position account does not match the one this wallet controls";
@@ -222,7 +222,7 @@ function verifyRemoveLiquidity(
   if (!pkEq(owner, wallet)) return "owner is not this wallet";
   if (!pkEq(memoProgram, MEMO_PROGRAM_ID)) return "wrong memo program account";
   if (!pkEq(evtAuthority, eventAuthority())) return "wrong event-authority account";
-  if (!pkEq(dlmmSelf, DLMM_PROGRAM_ID)) return "wrong self-referenced program account";
+  if (!pkEq(lbSelf, LB_PROGRAM_ID)) return "wrong self-referenced program account";
 
   const expectedBinArrays = binArraysCoveringRange(lbPair, args.fromBinId, args.toBinId);
   if (binArrays.length !== expectedBinArrays.length || !binArrays.every((b, i) => pkEq(b, expectedBinArrays[i] as PublicKey))) {
@@ -242,8 +242,8 @@ function verifyClaimFees(
     return "claim range extends outside this position's own bin range";
   }
 
-  const [lbPair, position, owner, reserveX, reserveY, userX, userY, mintX, mintY, tokenProgX, tokenProgY, memoProgram, evtAuthority, dlmmSelf, ...binArrays] = ix.accounts;
-  if (!lbPair || !position || !owner || !reserveX || !reserveY || !userX || !userY || !mintX || !mintY || !tokenProgX || !tokenProgY || !memoProgram || !evtAuthority || !dlmmSelf) {
+  const [lbPair, position, owner, reserveX, reserveY, userX, userY, mintX, mintY, tokenProgX, tokenProgY, memoProgram, evtAuthority, lbSelf, ...binArrays] = ix.accounts;
+  if (!lbPair || !position || !owner || !reserveX || !reserveY || !userX || !userY || !mintX || !mintY || !tokenProgX || !tokenProgY || !memoProgram || !evtAuthority || !lbSelf) {
     return "unexpected account list for claim-fees";
   }
   if (!pkEq(lbPair, expected.lbPair)) return "pool address does not match what was shown";
@@ -256,7 +256,7 @@ function verifyClaimFees(
   if (!pkEq(reserveX, reserve(lbPair, mintX)) || !pkEq(reserveY, reserve(lbPair, mintY))) return "wrong pool reserve account";
   if (!pkEq(memoProgram, MEMO_PROGRAM_ID)) return "wrong memo program account";
   if (!pkEq(evtAuthority, eventAuthority())) return "wrong event-authority account";
-  if (!pkEq(dlmmSelf, DLMM_PROGRAM_ID)) return "wrong self-referenced program account";
+  if (!pkEq(lbSelf, LB_PROGRAM_ID)) return "wrong self-referenced program account";
 
   const expectedBinArrays = binArraysCoveringRange(lbPair, args.minBinId, args.maxBinId);
   if (binArrays.length !== expectedBinArrays.length || !binArrays.every((b, i) => pkEq(b, expectedBinArrays[i] as PublicKey))) {
@@ -271,15 +271,15 @@ function verifyClosePosition(
   wallet: PublicKey,
 ): string | null {
   decodeClosePositionArgs(ix.data);
-  const [position, owner, rentReceiver, evtAuthority, dlmmSelf] = ix.accounts;
-  if (ix.accounts.length !== 5 || !position || !owner || !rentReceiver || !evtAuthority || !dlmmSelf) {
+  const [position, owner, rentReceiver, evtAuthority, lbSelf] = ix.accounts;
+  if (ix.accounts.length !== 5 || !position || !owner || !rentReceiver || !evtAuthority || !lbSelf) {
     return "unexpected account list for close-position";
   }
   if (!pkEq(position, expected.position)) return "position account does not match what was shown";
   if (!pkEq(owner, wallet)) return "owner is not this wallet";
   if (!pkEq(rentReceiver, expected.rentReceiver)) return "rent receiver does not match what was shown";
   if (!pkEq(evtAuthority, eventAuthority())) return "wrong event-authority account";
-  if (!pkEq(dlmmSelf, DLMM_PROGRAM_ID)) return "wrong self-referenced program account";
+  if (!pkEq(lbSelf, LB_PROGRAM_ID)) return "wrong self-referenced program account";
   return null;
 }
 
@@ -357,17 +357,17 @@ export function verifyTransaction(
     return { ok: false, reason: "transaction does not require this wallet's signature at all" };
   }
 
-  const dlmmInstructions = instructions.filter((ix) => ix.programId.equals(DLMM_PROGRAM_ID));
-  if (dlmmInstructions.length !== 1) {
-    return { ok: false, reason: `expected exactly one DLMM instruction, found ${dlmmInstructions.length}` };
+  const lbInstructions = instructions.filter((ix) => ix.programId.equals(LB_PROGRAM_ID));
+  if (lbInstructions.length !== 1) {
+    return { ok: false, reason: `expected exactly one bin AMM instruction, found ${lbInstructions.length}` };
   }
-  const dlmmIx = dlmmInstructions[0] as ResolvedInstruction;
-  const identified = identifyDlmmInstruction(dlmmIx.data);
+  const lbIx = lbInstructions[0] as ResolvedInstruction;
+  const identified = identifyLbInstruction(lbIx.data);
   const expectedName = EXPECTED_INSTRUCTION_BY_KIND[context.expected.kind];
   if (identified !== expectedName) {
     return {
       ok: false,
-      reason: `backend built a ${identified ?? "non-DLMM"} instruction, but the user approved a ${context.expected.kind} summary`,
+      reason: `backend built a ${identified ?? "other-program"} instruction, but the user approved a ${context.expected.kind} summary`,
     };
   }
 
@@ -382,31 +382,31 @@ export function verifyTransaction(
     }
   }
 
-  let dlmmError: string | null;
+  let lbError: string | null;
   switch (context.expected.kind) {
     case "open-position":
-      dlmmError = verifyOpenPosition(dlmmIx, context.expected, context.walletPubkey);
+      lbError = verifyOpenPosition(lbIx, context.expected, context.walletPubkey);
       break;
     case "add-liquidity":
-      dlmmError = verifyAddLiquidity(dlmmIx, context.expected, context.walletPubkey);
+      lbError = verifyAddLiquidity(lbIx, context.expected, context.walletPubkey);
       break;
     case "remove-liquidity":
-      dlmmError = verifyRemoveLiquidity(dlmmIx, context.expected, context.walletPubkey);
+      lbError = verifyRemoveLiquidity(lbIx, context.expected, context.walletPubkey);
       break;
     case "claim-fees":
-      dlmmError = verifyClaimFees(dlmmIx, context.expected, context.walletPubkey);
+      lbError = verifyClaimFees(lbIx, context.expected, context.walletPubkey);
       break;
     case "close-position":
-      dlmmError = verifyClosePosition(dlmmIx, context.expected, context.walletPubkey);
+      lbError = verifyClosePosition(lbIx, context.expected, context.walletPubkey);
       break;
   }
-  if (dlmmError) {
-    return { ok: false, reason: dlmmError };
+  if (lbError) {
+    return { ok: false, reason: lbError };
   }
 
   const decoded: DecodedSummary = {
     instructionCount: instructions.length,
-    dlmmAction: expectedName,
+    lbAction: expectedName,
     programIds: instructions.map((ix) => ix.programId.toBase58()),
   };
   return { ok: true, decoded };

@@ -66,18 +66,18 @@ mod tests {
     use super::*;
     use crate::test_support::test_pool;
     use crate::write::{
-        NewDlmmPoolParams, NewPool, NewPoolSnapshot, NewSwap, insert_pool_snapshots, insert_swaps,
-        upsert_dlmm_pool,
+        NewLbPoolParams, NewPool, NewPoolSnapshot, NewSwap, insert_pool_snapshots, insert_swaps,
+        upsert_lb_pool,
     };
     use rust_decimal::Decimal;
 
     async fn ensure_pool(pool: &PgPool, pool_address: &str) {
         let now = Utc::now();
-        upsert_dlmm_pool(
+        upsert_lb_pool(
             pool,
             &NewPool {
                 pool_address: pool_address.to_string(),
-                venue: crate::types::venue::DLMM,
+                venue: crate::types::venue::BIN_AMM,
                 token_x: "So11111111111111111111111111111111111111112".to_string(),
                 token_y: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v".to_string(),
                 base_fee_bps: Decimal::new(100, 2),
@@ -93,7 +93,7 @@ mod tests {
                 tags: vec![],
                 updated_at: now,
             },
-            &NewDlmmPoolParams {
+            &NewLbPoolParams {
                 pool_address: pool_address.to_string(),
                 bin_step: 20,
                 base_factor: 10_000,
