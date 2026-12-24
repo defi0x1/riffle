@@ -102,7 +102,7 @@ pub struct AddLiquiditySummary {
     pub amount_x_usd: Option<f64>,
     pub amount_y_usd: Option<f64>,
     pub active_id: i32,
-    pub max_active_bin_slippage_bps: i32,
+    pub max_active_bin_slippage: i32,
     pub min_bin_id: i32,
     pub max_bin_id: i32,
 }
@@ -191,7 +191,8 @@ pub struct AddLiquidityRequest {
     pub position_address: String,
     pub amount_x_raw: String,
     pub amount_y_raw: String,
-    pub max_active_bin_slippage_bps: i32,
+    /// How many bins the active bin may move before the deposit fails, not basis points.
+    pub max_active_bin_slippage: i32,
     pub min_bin_id: i32,
     pub max_bin_id: i32,
     pub strategy: String,

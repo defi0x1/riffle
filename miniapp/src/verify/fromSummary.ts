@@ -35,7 +35,7 @@ export function expectedActionFromSummary(summary: TxSummary): ExpectedAction {
         amountX: BigInt(summary.amountXRaw),
         amountY: BigInt(summary.amountYRaw),
         activeId: summary.activeId,
-        maxActiveBinSlippage: summary.maxActiveBinSlippageBps,
+        maxActiveBinSlippage: summary.maxActiveBinSlippage,
         minBinId: summary.minBinId,
         maxBinId: summary.maxBinId,
       };

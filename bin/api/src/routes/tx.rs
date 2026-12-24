@@ -216,12 +216,7 @@ pub async fn add_liquidity(
             amount_x,
             amount_y,
             active_id: live_pool.state.active_bin_id,
-            // Passed straight through, not converted from basis points -- see the report on
-            // this task for why the miniapp's own verifier (`fromSummary.ts`) treats this field
-            // as a raw bin-count value despite its "Bps" name, and why matching that wire
-            // behaviour exactly (not a "corrected" unit conversion) is what actually round-trips
-            // through the client's own signing check.
-            max_active_bin_slippage: req.max_active_bin_slippage_bps,
+            max_active_bin_slippage: req.max_active_bin_slippage,
             strategy_type: lb_tx::StrategyType::SpotBalanced,
             favor_token_x: false,
             min_bin_id: req.min_bin_id,
@@ -258,7 +253,7 @@ pub async fn add_liquidity(
         amount_x_usd: None,
         amount_y_usd: None,
         active_id: live_pool.state.active_bin_id,
-        max_active_bin_slippage_bps: req.max_active_bin_slippage_bps,
+        max_active_bin_slippage: req.max_active_bin_slippage,
         min_bin_id: req.min_bin_id,
         max_bin_id: req.max_bin_id,
     });

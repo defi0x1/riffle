@@ -1,8 +1,9 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { Keypair } from "@solana/web3.js";
 
 import { ApiClient } from "./api/client";
-import type { BuildTxResponse } from "./api/types";
+import { TX_STATUS_MESSAGE, pollUntilSettled } from "./api/txStatus";
+import type { BuildTxResponse, SubmitTxResponse, TxStatus } from "./api/types";
 import { CreateWallet } from "./components/CreateWallet";
 import { Dashboard } from "./components/Dashboard";
 import { ExportKey } from "./components/ExportKey";
@@ -11,6 +12,13 @@ import { TxReview } from "./components/TxReview";
 import { WalletProvider, useWallet } from "./state/WalletContext";
 
 type View = "dashboard" | "export";
+
+const TX_STATUS_CLASS: Record<TxStatus, string> = {
+  submitted: "warning-text",
+  confirmed: "verify-ok",
+  failed: "error-text",
+  expired: "error-text",
+};
 
 interface PendingTx {
   response: BuildTxResponse;
@@ -22,9 +30,20 @@ function AppInner(): JSX.Element {
   const [onboardingMode, setOnboardingMode] = useState<"create" | "import" | null>(null);
   const [view, setView] = useState<View>("dashboard");
   const [pendingTx, setPendingTx] = useState<PendingTx | null>(null);
-  const [lastSignature, setLastSignature] = useState<string | null>(null);
+  const [lastTx, setLastTx] = useState<SubmitTxResponse | null>(null);
+  const [registerError, setRegisterError] = useState<string | null>(null);
 
   const apiClient = useMemo(() => new ApiClient({ baseUrl: import.meta.env.VITE_API_BASE_URL }), []);
+
+  // The backend acts only for a registered wallet, so register as soon as one is available.
+  const publicKey = vault?.publicKey;
+  useEffect(() => {
+    if (!publicKey) return;
+    setRegisterError(null);
+    apiClient.registerWallet({ pubkey: publicKey }).catch((err: unknown) => {
+      setRegisterError(err instanceof Error ? err.message : "wallet registration failed");
+    });
+  }, [apiClient, publicKey]);
 
   if (loading) {
     return <div className="screen">Loading...</div>;
@@ -70,9 +89,13 @@ function AppInner(): JSX.Element {
         {...(pendingTx.ephemeralPositionKeypair
           ? { ephemeralPositionKeypair: pendingTx.ephemeralPositionKeypair }
           : {})}
-        onSigned={(signature) => {
-          setLastSignature(signature);
+        onSigned={(result) => {
+          setLastTx(result);
           setPendingTx(null);
+          void pollUntilSettled(result, (s) => apiClient.getTransactionStatus(s)).then((status) =>
+            // A newer transaction may have replaced this one while it was being polled.
+            setLastTx((tx) => (tx?.signature === result.signature ? { ...tx, status } : tx)),
+          );
         }}
         onCancel={() => setPendingTx(null)}
       />
@@ -90,8 +113,11 @@ function AppInner(): JSX.Element {
 
   return (
     <div>
-      {lastSignature && (
-        <p className="verify-ok">Last transaction confirmed: {lastSignature}</p>
+      {registerError && <p className="error-text">Wallet not registered: {registerError}</p>}
+      {lastTx && (
+        <p className={TX_STATUS_CLASS[lastTx.status]}>
+          {TX_STATUS_MESSAGE[lastTx.status]}: {lastTx.signature}
+        </p>
       )}
       <Dashboard
         publicKey={vault.publicKey}
