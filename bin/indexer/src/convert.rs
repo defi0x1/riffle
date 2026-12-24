@@ -3,7 +3,11 @@ use rust_decimal::Decimal;
 use solana_sdk::pubkey::Pubkey;
 
 use lb_decode::{PoolState, PoolStatus};
-use storage::write::{NewLbPoolParams, NewPool};
+use source::{FlowMetrics, MintInfo, TokenMarket};
+use storage::queries::PairPrice;
+use storage::write::{
+    NewLbPoolParams, NewMint, NewPool, NewPoolFlowSnapshot, NewPoolSnapshot, TokenMarketUpdate,
+};
 
 use crate::config::DEFAULT_COLLECT_FEE_MODE;
 
@@ -21,6 +25,94 @@ pub fn decimal_from_u128(x: u128) -> eyre::Result<Decimal> {
 
 pub fn unix_to_datetime(unix_secs: i64) -> DateTime<Utc> {
     DateTime::from_timestamp(unix_secs, 0).unwrap_or_else(Utc::now)
+}
+
+/// A USD amount from the market-data API, or `None` for a value no real pool could report. One
+/// absurd figure would otherwise overflow the column and fail the whole batch it is in.
+pub fn usd(x: f64) -> Option<Decimal> {
+    (0.0..1e15)
+        .contains(&x)
+        .then(|| Decimal::from_f64_retain(x))
+        .flatten()
+}
+
+/// The API's `current_price` (token Y per token X, in display units) as a ratio of raw amounts,
+/// the unit `lb_math::bin_price` uses for watched pools.
+pub fn raw_price(ui_price: f64, x_decimals: u8, y_decimals: u8) -> f64 {
+    ui_price * 10f64.powi(i32::from(y_decimals) - i32::from(x_decimals))
+}
+
+/// USD value of raw token amounts.
+pub fn value_usd(amount_x: u64, amount_y: u64, price: &PairPrice) -> Option<Decimal> {
+    let x = amount_x as f64 / 10f64.powi(i32::from(price.x_decimals)) * price.x_price_usd;
+    let y = amount_y as f64 / 10f64.powi(i32::from(price.y_decimals)) * price.y_price_usd;
+    usd(x + y)
+}
+
+pub fn flow_row(flow: &FlowMetrics, ts: DateTime<Utc>) -> NewPoolFlowSnapshot {
+    NewPoolFlowSnapshot {
+        pool_address: flow.pool.to_string(),
+        ts,
+        tvl_usd: usd(flow.tvl),
+        volume_30m_usd: usd(flow.volume.m30),
+        fees_30m_usd: usd(flow.fees.m30),
+        protocol_fees_30m_usd: usd(flow.protocol_fees.m30),
+    }
+}
+
+/// A pool snapshot for a pool nothing polls on-chain. `None` without a usable price.
+pub fn snapshot_from_flow(
+    flow: &FlowMetrics,
+    slot: u64,
+    ts: DateTime<Utc>,
+) -> Option<NewPoolSnapshot> {
+    let x_decimals = flow.token_x.as_ref()?.decimals?;
+    let y_decimals = flow.token_y.as_ref()?.decimals?;
+    let price = raw_price(flow.current_price, x_decimals, y_decimals);
+    if !price.is_finite() || price <= 0.0 {
+        return None;
+    }
+    Some(NewPoolSnapshot {
+        pool_address: flow.pool.to_string(),
+        ts,
+        slot: slot as i64,
+        price,
+        reserve_x_raw: None,
+        reserve_y_raw: None,
+        tvl_usd: usd(flow.tvl),
+        active_tvl_usd: None,
+        total_fee_bps: usd((flow.base_fee_pct + flow.dynamic_fee_pct) * 100.0)?,
+    })
+}
+
+pub fn mint_row(info: &MintInfo, at: DateTime<Utc>) -> NewMint {
+    NewMint {
+        mint: info.mint.to_string(),
+        decimals: i16::from(info.decimals),
+        mint_authority: info.mint_authority.map(|k| k.to_string()),
+        freeze_authority: info.freeze_authority.map(|k| k.to_string()),
+        token_program: info.token_program.to_string(),
+        extensions: serde_json::json!({
+            "permanent_delegate": info.permanent_delegate,
+            "transfer_hook": info.transfer_hook,
+            "transfer_fee_bps": info.transfer_fee_bps,
+        }),
+        supply: Decimal::from(info.supply),
+        updated_at: at,
+    }
+}
+
+pub fn token_market_row(token: &TokenMarket) -> TokenMarketUpdate {
+    // Postgres text cannot hold a NUL, and a token's creator picks its name.
+    let clean = |s: &Option<String>| s.as_ref().map(|s| s.replace('\0', ""));
+    TokenMarketUpdate {
+        mint: token.mint.to_string(),
+        symbol: clean(&token.symbol),
+        name: clean(&token.name),
+        holder_count: token.holders.and_then(|h| i32::try_from(h).ok()),
+        is_verified: token.is_verified,
+        price_usd: token.price_usd,
+    }
 }
 
 /// Base and dynamic (variable) fee rate, in basis points, for the pool's current on-chain
@@ -177,6 +269,32 @@ mod tests {
             protocol_fee_y: 0,
             last_updated_at: 0,
         }
+    }
+
+    #[test]
+    fn test_raw_price_matches_the_bin_price_scale() {
+        // 150 USDC (6 decimals) per SOL (9 decimals): 1e9 raw SOL buys 150e6 raw USDC.
+        assert!((raw_price(150.0, 9, 6) - 0.15).abs() < 1e-12);
+    }
+
+    #[test]
+    fn test_value_usd_sums_both_sides_in_display_units() {
+        let price = PairPrice {
+            x_decimals: 9,
+            y_decimals: 6,
+            x_price_usd: 150.0,
+            y_price_usd: 1.0,
+        };
+        let value = value_usd(2_000_000_000, 50_000_000, &price).unwrap();
+        assert_eq!(value.round_dp(6), Decimal::from(350));
+    }
+
+    #[test]
+    fn test_usd_rejects_values_the_column_cannot_hold() {
+        assert_eq!(usd(12.5), Some(Decimal::new(125, 1)));
+        assert_eq!(usd(f64::NAN), None);
+        assert_eq!(usd(-1.0), None);
+        assert_eq!(usd(1e30), None);
     }
 
     #[test]

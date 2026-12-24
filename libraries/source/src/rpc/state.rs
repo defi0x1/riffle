@@ -15,10 +15,11 @@ use lb_decode::{decode_bin_array, decode_lb_pair};
 use metrics::{RPC_CALL_DURATION_SECS, RPC_CALL_TOTAL};
 
 use crate::bin_array::surrounding_bin_arrays;
-use crate::{StateUpdate, WatchSet};
+use crate::{MintInfo, StateUpdate, WatchSet};
 
-use super::batching::{AccountGroup, MAX_POOL_KEYS_PER_BATCH, pack_groups};
+use super::batching::{AccountGroup, MAX_KEYS_PER_CALL, MAX_POOL_KEYS_PER_BATCH, pack_groups};
 use super::clock::{CLOCK_SYSVAR, decode_clock};
+use super::mints::decode_mint;
 
 fn account_group_for(pool: Pubkey, last_active_bin_id: Option<i32>) -> AccountGroup {
     let Some(active_bin_id) = last_active_bin_id else {
@@ -181,6 +182,21 @@ impl StatePoller {
             }
         }
         Ok(all_updates)
+    }
+
+    pub async fn fetch_mints(&self, mints: &[Pubkey]) -> eyre::Result<Vec<MintInfo>> {
+        let mut found = Vec::with_capacity(mints.len());
+        for chunk in mints.chunks(MAX_KEYS_PER_CALL) {
+            let (_, accounts) = self.get_multiple_accounts(chunk).await?;
+            for (mint, account) in chunk.iter().zip(accounts) {
+                let Some(account) = account else { continue };
+                match decode_mint(*mint, &account) {
+                    Ok(info) => found.push(info),
+                    Err(e) => tracing::warn!(error = ?e, %mint, "Skipping undecodable mint"),
+                }
+            }
+        }
+        Ok(found)
     }
 }
 

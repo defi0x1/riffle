@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO tokens (\n            mint, decimals, mint_authority, freeze_authority, token_program, extensions,\n            supply, updated_at\n        )\n        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)\n        ON CONFLICT (mint) DO UPDATE SET\n            decimals         = EXCLUDED.decimals,\n            mint_authority   = EXCLUDED.mint_authority,\n            freeze_authority = EXCLUDED.freeze_authority,\n            token_program    = EXCLUDED.token_program,\n            extensions       = EXCLUDED.extensions,\n            supply           = EXCLUDED.supply,\n            updated_at       = EXCLUDED.updated_at\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int2",
+        "Text",
+        "Text",
+        "Text",
+        "Jsonb",
+        "Numeric",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "186022f171d11d13b60e3e17daeb33968f85cec7594ddc53b4f7318e3765991c"
+}

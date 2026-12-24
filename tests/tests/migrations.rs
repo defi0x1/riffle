@@ -31,6 +31,7 @@ const EXPECTED_HYPERTABLES: &[&str] = &[
     // Real-position counterparts of `position_marks`, and per-wallet token balances.
     "position_valuations",
     "wallet_balances",
+    "pool_flow_snapshots",
 ];
 
 const EXPECTED_CONTINUOUS_AGGREGATES: &[&str] =
@@ -59,6 +60,7 @@ const EXPECTED_COMPRESSION_POLICIES: &[(&str, &str)] = &[
     ("ingest_health", "3 days"),
     ("position_valuations", "30 days"),
     ("wallet_balances", "7 days"),
+    ("pool_flow_snapshots", "7 days"),
 ];
 
 // (hypertable name, `drop_after`). Everything not listed here is kept indefinitely by
@@ -75,6 +77,7 @@ const EXPECTED_RETENTION_POLICIES: &[(&str, &str)] = &[
     // Balances are a refreshable cache of on-chain state, so they age out; position
     // valuations are the audit trail behind a profit figure and are deliberately kept.
     ("wallet_balances", "90 days"),
+    ("pool_flow_snapshots", "30 days"),
 ];
 
 #[tokio::test]

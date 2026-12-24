@@ -63,8 +63,9 @@ pub struct Args {
     #[clap(flatten)]
     pub tier: TierConfig,
 
-    /// Interval between full-universe pool discovery sweeps.
-    #[arg(long, env, value_parser = humantime::parse_duration, default_value = "600s")]
+    /// Pause between full-universe pool discovery sweeps. A sweep itself takes minutes, and
+    /// each 10-minute bucket needs one to land in it, so keep this well under 10 minutes.
+    #[arg(long, env, value_parser = humantime::parse_duration, default_value = "300s")]
     pub discovery_interval: Duration,
 
     /// Newly discovered pools fully onboarded per discovery tick.

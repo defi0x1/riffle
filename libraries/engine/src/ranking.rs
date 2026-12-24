@@ -186,13 +186,19 @@ pub fn evaluate<V: Venue>(
     let geometry = venue.lvr_geometry(&input.pool);
 
     let h_jit = cfg.h_jit(regime);
-    let r_gross = lb_math::r_ratio(
-        f_hat,
-        tau_a,
-        geometry,
-        input.pool.protocol_share,
-        input.vol.sigma_d,
-    );
+    // R divides by variance. A price that has not moved yet is missing data, not a pool with
+    // infinite return, so it ranks last.
+    let r_gross = if input.vol.sigma_d > 0.0 {
+        lb_math::r_ratio(
+            f_hat,
+            tau_a,
+            geometry,
+            input.pool.protocol_share,
+            input.vol.sigma_d,
+        )
+    } else {
+        0.0
+    };
     let r_org = lb_math::r_org(r_gross, input.phi_org, h_jit);
 
     let y_fee_daily = lb_math::y_fee(input.pool.protocol_share, f_hat, tau_a, h_jit, l_a, 0.0);

@@ -37,6 +37,9 @@ pub use indicator_history::*;
 mod rollup_source;
 pub use rollup_source::*;
 
+mod market_data;
+pub use market_data::*;
+
 mod paper_position_lifecycle;
 pub use paper_position_lifecycle::*;
 

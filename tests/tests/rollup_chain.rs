@@ -102,9 +102,11 @@ async fn build_and_write_bucket(
     build_bucket_from_raw(
         pool_address,
         bucket_start,
+        (bucket_end - bucket_start).num_minutes(),
         swaps.iter().find(|r| r.pool_address == pool_address),
         snapshots.iter().find(|r| r.pool_address == pool_address),
         liquidity.iter().find(|r| r.pool_address == pool_address),
+        None,
         median
             .iter()
             .find(|r| r.pool_address == pool_address)

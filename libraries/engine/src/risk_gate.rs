@@ -55,12 +55,14 @@ pub struct RiskGateConfig {
 /// that means for the gate's verdict.
 #[derive(Debug, Clone)]
 pub struct RiskGateInputs {
-    pub mint_authority_present: bool,
-    pub freeze_authority_present: bool,
-    /// True if a present freeze authority is a documented multisig for a major, the one
-    /// exception this gate allows.
-    pub freeze_authority_is_documented_multisig: bool,
-    /// `None` until Token-2022 extension decoding is wired up; see `evaluate`.
+    /// `None` when the mint account has not been read. Unlike the other checks, these two
+    /// fail the gate when unavailable; see `evaluate`.
+    pub mint_authority_present: Option<bool>,
+    pub freeze_authority_present: Option<bool>,
+    /// True if the token is a major whose issuer publicly holds its mint and freeze
+    /// authorities, the one exception this gate allows.
+    pub authorities_are_documented: bool,
+    /// `None` when the mint account has not been read.
     pub token2022_has_permanent_delegate: Option<bool>,
     pub token2022_has_transfer_hook: Option<bool>,
     pub token2022_transfer_fee_bps: Option<u16>,
@@ -107,6 +109,10 @@ pub struct RiskGateOutput {
 /// "not measured" as an automatic fail -- would make the gate reject every pool the moment
 /// any one data source is down, which is not this gate's job; the fix for a false pass is
 /// honesty about what ran, not turning "unknown" into "blocked".
+///
+/// The mint and freeze authority checks are the exception. They read the mint account itself,
+/// which is always there to be read, and an authority left in place can take a holder's whole
+/// balance. Until that read has happened they fail.
 pub fn evaluate(
     inputs: &RiskGateInputs,
     regime: Regime,
@@ -114,18 +120,22 @@ pub fn evaluate(
 ) -> (RiskGateOutput, Vec<RationaleItem>) {
     let mut rationale = Vec::new();
 
+    let mint_blocked = inputs
+        .mint_authority_present
+        .map(|present| present && !inputs.authorities_are_documented);
     rationale.push(rationale::check(
         "mint_authority_null",
-        b2f(inputs.mint_authority_present),
+        b2f_or_nan(mint_blocked),
         Comparator::Le,
         0.0,
     ));
 
-    let freeze_ok =
-        !inputs.freeze_authority_present || inputs.freeze_authority_is_documented_multisig;
+    let freeze_blocked = inputs
+        .freeze_authority_present
+        .map(|present| present && !inputs.authorities_are_documented);
     rationale.push(rationale::check(
         "freeze_authority_null_or_documented",
-        b2f(!freeze_ok),
+        b2f_or_nan(freeze_blocked),
         Comparator::Le,
         0.0,
     ));
@@ -306,6 +316,11 @@ pub fn evaluate(
     (RiskGateOutput { passed }, rationale)
 }
 
+// NaN fails every comparison, so an unread value is recorded as unmeasured and not passed.
+fn b2f_or_nan(b: Option<bool>) -> f64 {
+    b.map_or(f64::NAN, b2f)
+}
+
 fn b2f(b: bool) -> f64 {
     if b { 1.0 } else { 0.0 }
 }
@@ -320,9 +335,9 @@ mod tests {
 
     fn clean_inputs() -> RiskGateInputs {
         RiskGateInputs {
-            mint_authority_present: false,
-            freeze_authority_present: false,
-            freeze_authority_is_documented_multisig: false,
+            mint_authority_present: Some(false),
+            freeze_authority_present: Some(false),
+            authorities_are_documented: false,
             token2022_has_permanent_delegate: Some(false),
             token2022_has_transfer_hook: Some(false),
             token2022_transfer_fee_bps: Some(0),
@@ -366,7 +381,7 @@ mod tests {
     #[test]
     fn test_mint_authority_present_fails_gate() {
         let mut inputs = clean_inputs();
-        inputs.mint_authority_present = true;
+        inputs.mint_authority_present = Some(true);
         let (out, rationale) = evaluate(&inputs, Regime::V1, &cfg());
         assert!(!out.passed);
         assert!(
@@ -374,6 +389,19 @@ mod tests {
                 .iter()
                 .any(|r| r.signal == "mint_authority_null" && !r.passed)
         );
+    }
+
+    #[test]
+    fn test_unread_mint_fails_the_gate_and_is_marked_unmeasured() {
+        let mut inputs = clean_inputs();
+        inputs.mint_authority_present = None;
+        inputs.freeze_authority_present = None;
+        let (out, rationale) = evaluate(&inputs, Regime::V1, &cfg());
+        assert!(!out.passed);
+        for signal in ["mint_authority_null", "freeze_authority_null_or_documented"] {
+            let item = rationale.iter().find(|r| r.signal == signal).unwrap();
+            assert!(item.observed.is_nan() && !item.passed, "{signal}");
+        }
     }
 
     #[test]
@@ -394,7 +422,7 @@ mod tests {
     #[test]
     fn test_every_check_recorded_even_after_a_failure() {
         let mut inputs = clean_inputs();
-        inputs.mint_authority_present = true;
+        inputs.mint_authority_present = Some(true);
         inputs.round_trip_ratio = Some(0.9);
         let (out, rationale) = evaluate(&inputs, Regime::V1, &cfg());
         assert!(!out.passed);

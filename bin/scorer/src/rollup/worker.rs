@@ -8,9 +8,9 @@ use eyre::WrapErr;
 use rust_decimal::Decimal;
 use sqlx::PgPool;
 use storage::queries::{
-    LiquidityBucketAgg, SnapshotBucketAgg, SwapBucketAgg, active_tvl_median,
-    liquidity_bucket_aggregates, pool_snapshot_bucket_aggregates, scoring_universe,
-    swap_bucket_aggregates,
+    LiquidityBucketAgg, PoolFlow, SnapshotBucketAgg, SwapBucketAgg, active_tvl_median,
+    latest_pool_flow, liquidity_bucket_aggregates, pool_snapshot_bucket_aggregates,
+    scoring_universe, swap_bucket_aggregates,
 };
 use storage::types::{tier, venue};
 use storage::write::{
@@ -19,6 +19,9 @@ use storage::write::{
 use tokio_util::sync::CancellationToken;
 
 use super::build_bucket_from_raw;
+
+/// How far back a flow snapshot may be and still describe a bucket: about two discovery sweeps.
+const FLOW_LOOKBACK_MINUTES: i64 = 20;
 
 /// Builds `pool_metrics_5m` (tier-1 pools only) and `pool_metrics_10m` (tier-1 as a rollup
 /// of the same raw window, tier-0 as its own native resolution) every tick. Never touches
@@ -95,7 +98,8 @@ impl Worker for RollupWorker {
     }
 }
 
-async fn fetch_and_build(
+/// Every bucket row for `pool_addresses` over `[bucket_start, bucket_end)`.
+pub async fn fetch_and_build(
     pool: &PgPool,
     pool_addresses: &[String],
     bucket_start: DateTime<Utc>,
@@ -106,10 +110,12 @@ async fn fetch_and_build(
     }
 
     let median_since = bucket_end - chrono::Duration::minutes(60);
-    let (swaps, snapshots, liquidity, medians) = tokio::try_join!(
+    let flow_since = bucket_end - chrono::Duration::minutes(FLOW_LOOKBACK_MINUTES);
+    let (swaps, snapshots, liquidity, flows, medians) = tokio::try_join!(
         swap_bucket_aggregates(pool, pool_addresses, bucket_start, bucket_end),
         pool_snapshot_bucket_aggregates(pool, pool_addresses, bucket_start, bucket_end),
         liquidity_bucket_aggregates(pool, pool_addresses, bucket_start, bucket_end),
+        latest_pool_flow(pool, pool_addresses, flow_since, bucket_end),
         active_tvl_median(pool, pool_addresses, median_since, bucket_end),
     )?;
 
@@ -123,6 +129,8 @@ async fn fetch_and_build(
         .iter()
         .map(|s| (s.pool_address.as_str(), s))
         .collect();
+    let flow_map: HashMap<&str, &PoolFlow> =
+        flows.iter().map(|f| (f.pool_address.as_str(), f)).collect();
     let median_map: HashMap<&str, Decimal> = medians
         .iter()
         .filter_map(|m| {
@@ -137,9 +145,11 @@ async fn fetch_and_build(
             build_bucket_from_raw(
                 addr,
                 bucket_start,
+                (bucket_end - bucket_start).num_minutes(),
                 swap_map.get(addr.as_str()).copied(),
                 snapshot_map.get(addr.as_str()).copied(),
                 liquidity_map.get(addr.as_str()).copied(),
+                flow_map.get(addr.as_str()).copied(),
                 median_map.get(addr.as_str()).copied(),
             )
         })

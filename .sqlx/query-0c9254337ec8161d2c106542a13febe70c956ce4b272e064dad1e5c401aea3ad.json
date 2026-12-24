@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO pool_flow_snapshots (\n            pool_address, ts, tvl_usd, volume_30m_usd, fees_30m_usd, protocol_fees_30m_usd\n        )\n        SELECT * FROM UNNEST(\n            $1::text[], $2::timestamptz[], $3::numeric[], $4::numeric[], $5::numeric[],\n            $6::numeric[]\n        )\n        ON CONFLICT (pool_address, ts) DO NOTHING\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "TimestamptzArray",
+        "NumericArray",
+        "NumericArray",
+        "NumericArray",
+        "NumericArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0c9254337ec8161d2c106542a13febe70c956ce4b272e064dad1e5c401aea3ad"
+}

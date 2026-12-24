@@ -90,6 +90,7 @@ pub async fn reset_pool_fixture(pool: &PgPool, pool_address: &str) {
          DELETE FROM active_bin_snapshots WHERE pool_address = '{escaped}';
          DELETE FROM bin_states WHERE pool_address = '{escaped}';
          DELETE FROM pool_snapshots WHERE pool_address = '{escaped}';
+         DELETE FROM pool_flow_snapshots WHERE pool_address = '{escaped}';
          DELETE FROM lb_pool_state WHERE pool_address = '{escaped}';
          DELETE FROM pool_metrics_5m WHERE pool_address = '{escaped}';
          DELETE FROM pool_metrics_10m WHERE pool_address = '{escaped}';

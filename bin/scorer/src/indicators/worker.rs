@@ -90,7 +90,7 @@ impl IndicatorsWorker {
         Ok(())
     }
 
-    async fn evaluate_pool(
+    pub async fn evaluate_pool(
         &self,
         pool_meta: &storage::queries::PoolForScoring,
         tf: Timeframe,

@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT m.mint AS \"mint!\"\n        FROM (\n            SELECT token_x AS mint, tier FROM pools\n            UNION ALL\n            SELECT token_y AS mint, tier FROM pools\n        ) m\n        LEFT JOIN tokens t ON t.mint = m.mint\n        WHERE t.mint IS NULL OR t.updated_at < $1\n        GROUP BY m.mint, t.updated_at\n        ORDER BY bool_or(m.tier = $2) DESC, t.updated_at ASC NULLS FIRST\n        LIMIT $3\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "mint!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Int2",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "3e898068243c4eaa0c6a75d951b5afa8b186e5abcb7badc9fff5b9d858db657a"
+}

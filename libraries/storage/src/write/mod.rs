@@ -19,6 +19,9 @@ pub use bin_snapshots::*;
 mod pool_state;
 pub use pool_state::*;
 
+mod pool_flow;
+pub use pool_flow::*;
+
 mod pool_metrics;
 pub use pool_metrics::*;
 
