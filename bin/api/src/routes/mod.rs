@@ -4,12 +4,14 @@ mod tx;
 mod wallet;
 
 use axum::Router;
-use axum::extract::Request;
-use axum::http::{HeaderMap, HeaderValue};
+use axum::extract::{MatchedPath, Request};
+use axum::http::header::CONTENT_TYPE;
+use axum::http::{HeaderMap, HeaderName, HeaderValue, Method};
 use axum::middleware::{self, Next};
 use axum::response::Response;
 use axum::routing::{get, post};
 use chrono::Utc;
+use tower_http::cors::{Any, CorsLayer};
 use tracing::Instrument;
 
 use crate::error::ApiError;
@@ -52,10 +54,20 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/tx/submit", post(submit::submit))
         .route("/api/v1/tx/status", get(submit::status))
         .layer(middleware::from_fn(request_tracing))
+        .layer(cors())
         .with_state(state)
 }
 
-/// Structured tracing with a request id on every request, per this task's own requirement. Logs
+/// The Mini App is served from a different origin. Any origin is allowed because requests are
+/// authenticated by the signed `initData` header, never by a cookie a browser would attach.
+fn cors() -> CorsLayer {
+    CorsLayer::new()
+        .allow_origin(Any)
+        .allow_methods([Method::GET, Method::POST])
+        .allow_headers([CONTENT_TYPE, HeaderName::from_static(INIT_DATA_HEADER)])
+}
+
+/// Structured tracing with a request id on every request. Logs
 /// only method, path, status and duration -- never a request or response body, which could
 /// carry a signed transaction blob or the raw `initData` header. The Telegram user id, once a
 /// handler has authenticated the request, is logged separately by that handler, since it is the
@@ -64,6 +76,12 @@ async fn request_tracing(req: Request, next: Next) -> Response {
     let request_id = uuid::Uuid::new_v4().to_string();
     let method = req.method().clone();
     let path = req.uri().path().to_owned();
+    // The route pattern, so an address in the path does not create a metric series of its own.
+    let route = req
+        .extensions()
+        .get::<MatchedPath>()
+        .map_or("unmatched", MatchedPath::as_str)
+        .to_owned();
     let span = tracing::info_span!("http_request", request_id = %request_id, %method, %path);
 
     async move {
@@ -77,10 +95,10 @@ async fn request_tracing(req: Request, next: Next) -> Response {
         }
 
         HTTP_REQUESTS_TOTAL
-            .with_label_values(&[method.as_str(), &path, status.as_str()])
+            .with_label_values(&[method.as_str(), &route, status.as_str()])
             .inc();
         HTTP_REQUEST_DURATION_SECS
-            .with_label_values(&[method.as_str(), &path])
+            .with_label_values(&[method.as_str(), &route])
             .observe(elapsed.as_secs_f64());
 
         tracing::info!(status = %status, elapsed_ms = elapsed.as_millis(), "Request completed");

@@ -99,7 +99,7 @@ export interface AddLiquiditySummary {
   amountXUsd: number | null;
   amountYUsd: number | null;
   activeId: number;
-  maxActiveBinSlippageBps: number;
+  maxActiveBinSlippage: number;
   minBinId: number;
   maxBinId: number;
 }
@@ -165,7 +165,7 @@ export interface AddLiquidityRequest {
   positionAddress: string;
   amountXRaw: string;
   amountYRaw: string;
-  maxActiveBinSlippageBps: number;
+  maxActiveBinSlippage: number;
   minBinId: number;
   maxBinId: number;
   strategy: "spot-balanced"; // the only shape the simple flow exposes at launch

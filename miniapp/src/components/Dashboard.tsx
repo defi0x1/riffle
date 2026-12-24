@@ -135,6 +135,9 @@ function OpenPositionForm({
   );
 }
 
+/** How many bins the active bin may move before a deposit fails. */
+const MAX_ACTIVE_BIN_SLIPPAGE = 3;
+
 function PositionRow({
   position,
   apiClient,
@@ -183,7 +186,7 @@ function PositionRow({
                 positionAddress: position.positionAddress,
                 amountXRaw: amountX,
                 amountYRaw: amountY,
-                maxActiveBinSlippageBps: 100,
+                maxActiveBinSlippage: MAX_ACTIVE_BIN_SLIPPAGE,
                 minBinId: position.lowerBinId,
                 maxBinId: position.upperBinId,
                 strategy: "spot-balanced",

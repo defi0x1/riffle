@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Keypair, PublicKey, VersionedTransaction } from "@solana/web3.js";
 
-import type { BuildTxResponse } from "../api/types";
+import type { BuildTxResponse, SubmitTxResponse } from "../api/types";
 import { ApiClient } from "../api/client";
 import { base64ToBytes, bytesToBase64 } from "../crypto/base64";
 import { wipe } from "../crypto/memory";
@@ -19,7 +19,7 @@ interface TxReviewProps {
   /** Only present for open-position: the client-generated position keypair this transaction
    * needs as a second signer, held in memory since the moment the build request was made. */
   ephemeralPositionKeypair?: Keypair;
-  onSigned: (signature: string) => void;
+  onSigned: (result: SubmitTxResponse) => void;
   onCancel: () => void;
 }
 
@@ -112,7 +112,7 @@ export function TxReview({
         idempotencyKey: buildResponse.idempotencyKey,
       });
       setShowPassphrase(false);
-      onSigned(result.signature);
+      onSigned(result);
     } catch (err) {
       setError(err instanceof Error ? err.message : "signing failed");
     } finally {
@@ -184,7 +184,7 @@ function SummaryView({ summary }: { summary: BuildTxResponse["summary"] }): JSX.
           </dd>
           <dt>Bin range</dt>
           <dd>
-            {summary.lowerBinId} to {summary.lowerBinId + summary.width}
+            {summary.lowerBinId} to {summary.lowerBinId + summary.width - 1}
           </dd>
         </dl>
       );
@@ -201,7 +201,7 @@ function SummaryView({ summary }: { summary: BuildTxResponse["summary"] }): JSX.
             {summary.amountYUsd !== null ? ` (~$${summary.amountYUsd.toFixed(2)})` : ""}
           </dd>
           <dt>Slippage bound</dt>
-          <dd>{(summary.maxActiveBinSlippageBps / 100).toFixed(2)}% price movement before this fails</dd>
+          <dd>Fails if the active bin moves more than {summary.maxActiveBinSlippage} bins</dd>
         </dl>
       );
     case "remove-liquidity":

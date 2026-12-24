@@ -1,19 +1,22 @@
-//! The refusal checks item 6 of this task asks for: an unknown pool, a pool failing the risk
-//! gate, or an amount beyond the configured cap. Wallet ownership is enforced by
+//! Refusals made before a deposit is built: an unknown pool, a pool that has not passed
+//! screening recently, or an amount beyond the configured cap. Wallet ownership is enforced by
 //! `wallet_resolve` (every action always acts as the caller's own resolved wallet, never a
 //! wallet named in the request) and by an explicit ownership check wherever a request also
 //! names an existing position (see `tx_build`).
 
+use chrono::{Duration, Utc};
 use storage::queries::PoolDetail;
 use storage::types::tier;
 
 use crate::error::ApiError;
 use crate::state::AppState;
 
-/// A pool is farmable only if this service already tracks it and the scorer's own screening
-/// has promoted it to the watched tier without it being blacklisted -- the same set
-/// `queries::watch_set` (bin/bot, bin/indexer) already treats as "safe enough to act on",
-/// reused here rather than inventing a second notion of "risky".
+/// The scorer runs every few minutes, so an older result means it is stalled.
+const MAX_SCREENING_AGE_MINUTES: i64 = 60;
+
+/// A pool is farmable only if it is watched, not blacklisted, and its latest score is recent.
+/// The watched tier alone is not enough: pools reach it on volume, before the risk gate runs.
+/// The scorer leaves `r_org` empty for a pool that fails the gate.
 pub async fn pool_risk_gate(state: &AppState, pool_address: &str) -> Result<PoolDetail, ApiError> {
     let detail = storage::queries::pool_detail(&state.db, pool_address)
         .await
@@ -35,7 +38,19 @@ pub async fn pool_risk_gate(state: &AppState, pool_address: &str) -> Result<Pool
     if detail.pool.tier != tier::WATCHED {
         return Err(ApiError::refused(
             "pool_not_watched",
-            "This pool has not passed the risk screening required before farming",
+            "This pool is not on the watch list",
+        ));
+    }
+
+    let latest = [&detail.m5, &detail.m10]
+        .into_iter()
+        .flatten()
+        .max_by_key(|row| row.bucket_start);
+    let oldest = Utc::now() - Duration::minutes(MAX_SCREENING_AGE_MINUTES);
+    if !latest.is_some_and(|row| row.r_org.is_some() && row.bucket_start >= oldest) {
+        return Err(ApiError::refused(
+            "pool_not_screened",
+            "This pool has not passed a recent risk screening",
         ));
     }
 
@@ -193,14 +208,67 @@ mod db_tests {
         ));
     }
 
+    async fn insert_score(pool: &sqlx::PgPool, address: &str, age: Duration, r_org: Option<f64>) {
+        sqlx::query(
+            "INSERT INTO indicators_5m (pool_address, venue, bucket_start, quality, r_org)
+             VALUES ($1, $2, $3, 'A', $4)",
+        )
+        .bind(address)
+        .bind(storage::types::venue::BIN_AMM)
+        .bind(Utc::now() - age)
+        .bind(r_org)
+        .execute(pool)
+        .await
+        .unwrap();
+    }
+
     #[tokio::test]
-    async fn test_watched_unblacklisted_pool_passes_the_gate() {
+    async fn test_watched_pool_without_a_recent_passing_score_is_refused() {
+        let pool = test_pool().await;
+        let cases = [
+            ("pool_risk_gate_never_scored_11111111111", None),
+            (
+                "pool_risk_gate_failed_score_11111111111",
+                Some((Duration::minutes(5), None)),
+            ),
+            (
+                "pool_risk_gate_stale_score_111111111111",
+                Some((Duration::hours(3), Some(1.5))),
+            ),
+        ];
+        for (pool_address, score) in cases {
+            ensure_pool(&pool, pool_address, false).await;
+            storage::write::promote_pools(&pool, &[pool_address.to_string()], Utc::now())
+                .await
+                .unwrap();
+            if let Some((age, r_org)) = score {
+                insert_score(&pool, pool_address, age, r_org).await;
+            }
+            let err = pool_risk_gate(&test_state(pool.clone()), pool_address)
+                .await
+                .unwrap_err();
+            assert!(
+                matches!(
+                    err,
+                    ApiError::Refused {
+                        code: "pool_not_screened",
+                        ..
+                    }
+                ),
+                "{pool_address}: {err:?}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn test_watched_pool_with_a_recent_score_passes_the_gate() {
         let pool_address = "pool_risk_gate_watched_1111111111111111";
         let pool = test_pool().await;
         ensure_pool(&pool, pool_address, false).await;
         storage::write::promote_pools(&pool, &[pool_address.to_string()], Utc::now())
             .await
             .unwrap();
+        insert_score(&pool, pool_address, Duration::minutes(5), Some(1.5)).await;
         let state = test_state(pool);
 
         let detail = pool_risk_gate(&state, pool_address).await.unwrap();
