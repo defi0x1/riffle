@@ -2,8 +2,8 @@ use chrono::{DateTime, Utc};
 use rust_decimal::Decimal;
 use solana_sdk::pubkey::Pubkey;
 
-use dlmm_decode::{PoolState, PoolStatus};
-use storage::write::{NewDlmmPoolParams, NewPool};
+use lb_decode::{PoolState, PoolStatus};
+use storage::write::{NewLbPoolParams, NewPool};
 
 use crate::config::DEFAULT_COLLECT_FEE_MODE;
 
@@ -24,16 +24,16 @@ pub fn unix_to_datetime(unix_secs: i64) -> DateTime<Utc> {
 }
 
 /// Base and dynamic (variable) fee rate, in basis points, for the pool's current on-chain
-/// parameters. Goes through `dlmm_math`, whose fee pipeline is pinned by fixtures to the
+/// parameters. Goes through `lb_math`, whose fee pipeline is pinned by fixtures to the
 /// values the program itself computes.
 pub fn fee_bps(state: &PoolState) -> eyre::Result<(Decimal, Decimal)> {
-    let base = dlmm_math::base_fee_rate(
+    let base = lb_math::base_fee_rate(
         state.bin_step,
         state.base_factor,
         state.base_fee_power_factor,
     )
     .map_err(|e| eyre::eyre!("Computing base fee rate: {e}"))?;
-    let dynamic = dlmm_math::variable_fee_rate(
+    let dynamic = lb_math::variable_fee_rate(
         state.bin_step,
         state.variable_fee_control,
         state.volatility_accumulator,
@@ -54,14 +54,14 @@ pub struct PoolMetadata {
     pub updated_at: DateTime<Utc>,
 }
 
-/// Builds the shared `pools` row and the DLMM satellite row from a decoded `LbPair`. Every
-/// field either comes straight off the account or is derived by `dlmm_math` from fields that
+/// Builds the shared `pools` row and the bin AMM satellite row from a decoded `LbPair`. Every
+/// field either comes straight off the account or is derived by `lb_math` from fields that
 /// do -- nothing here is estimated.
 pub fn pool_rows(
     pool_address: &Pubkey,
     state: &PoolState,
     meta: &PoolMetadata,
-) -> eyre::Result<(NewPool, NewDlmmPoolParams)> {
+) -> eyre::Result<(NewPool, NewLbPoolParams)> {
     let (base_fee_bps, dynamic_fee_bps) = fee_bps(state)?;
     let status = match state.status {
         PoolStatus::Enabled => 0,
@@ -70,7 +70,7 @@ pub fn pool_rows(
 
     let shared = NewPool {
         pool_address: pool_address.to_string(),
-        venue: storage::types::venue::DLMM,
+        venue: storage::types::venue::BIN_AMM,
         token_x: state.token_x_mint.to_string(),
         token_y: state.token_y_mint.to_string(),
         // dynamic_fee_bps is left out here: pools.base_fee_bps is the pool's standing rate,
@@ -89,9 +89,9 @@ pub fn pool_rows(
         updated_at: meta.updated_at,
     };
 
-    let _ = dynamic_fee_bps; // computed for completeness; consumed by dlmm_pool_state, not here
+    let _ = dynamic_fee_bps; // computed for completeness; consumed by lb_pool_state, not here
 
-    let params = NewDlmmPoolParams {
+    let params = NewLbPoolParams {
         pool_address: pool_address.to_string(),
         bin_step: state.bin_step as i16,
         base_factor: state.base_factor as i32,

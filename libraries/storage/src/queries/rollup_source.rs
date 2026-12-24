@@ -94,7 +94,7 @@ pub async fn pool_snapshot_bucket_aggregates(
             (array_agg(s.total_fee_bps ORDER BY s.ts DESC))[1] AS total_fee_bps,
             (array_agg(d.volatility_accumulator ORDER BY s.ts DESC))[1] AS va_close
         FROM pool_snapshots s
-        LEFT JOIN dlmm_pool_state d ON d.pool_address = s.pool_address AND d.ts = s.ts
+        LEFT JOIN lb_pool_state d ON d.pool_address = s.pool_address AND d.ts = s.ts
         WHERE s.pool_address = ANY($1) AND s.ts >= $2 AND s.ts < $3
         GROUP BY s.pool_address
         "#,
@@ -234,18 +234,17 @@ mod tests {
     use crate::test_support::test_pool;
     use crate::types::venue;
     use crate::write::{
-        NewActiveBinSnapshot, NewDlmmPoolParams, NewPool, insert_active_bin_snapshots,
-        upsert_dlmm_pool,
+        NewActiveBinSnapshot, NewLbPoolParams, NewPool, insert_active_bin_snapshots, upsert_lb_pool,
     };
     use std::str::FromStr;
 
     async fn ensure_pool(pool: &PgPool, pool_address: &str) {
         let now = Utc::now();
-        upsert_dlmm_pool(
+        upsert_lb_pool(
             pool,
             &NewPool {
                 pool_address: pool_address.to_string(),
-                venue: venue::DLMM,
+                venue: venue::BIN_AMM,
                 token_x: "So11111111111111111111111111111111111111112".to_string(),
                 token_y: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v".to_string(),
                 base_fee_bps: Decimal::new(100, 2),
@@ -261,7 +260,7 @@ mod tests {
                 tags: vec![],
                 updated_at: now,
             },
-            &NewDlmmPoolParams {
+            &NewLbPoolParams {
                 pool_address: pool_address.to_string(),
                 bin_step: 20,
                 base_factor: 10_000,

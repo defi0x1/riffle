@@ -83,7 +83,7 @@ pub async fn create_intent_idempotently(
             wallet_address: insert.wallet_address,
             position_id: insert.position_id,
             pool_address: insert.pool_address,
-            venue: storage::types::venue::DLMM,
+            venue: storage::types::venue::BIN_AMM,
             action: insert.action,
             idempotency_key: insert.idempotency_key,
             unsigned_tx_base64: insert.response.unsigned_transaction.clone(),
@@ -147,11 +147,11 @@ mod tests {
         .unwrap();
 
         let now = Utc::now();
-        storage::write::upsert_dlmm_pool(
+        storage::write::upsert_lb_pool(
             pool,
             &storage::write::NewPool {
                 pool_address: pool_address.to_string(),
-                venue: storage::types::venue::DLMM,
+                venue: storage::types::venue::BIN_AMM,
                 token_x: "So11111111111111111111111111111111111111112".to_string(),
                 token_y: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v".to_string(),
                 base_fee_bps: Decimal::new(100, 2),
@@ -167,7 +167,7 @@ mod tests {
                 tags: vec![],
                 updated_at: now,
             },
-            &storage::write::NewDlmmPoolParams {
+            &storage::write::NewLbPoolParams {
                 pool_address: pool_address.to_string(),
                 bin_step: 20,
                 base_factor: 10_000,

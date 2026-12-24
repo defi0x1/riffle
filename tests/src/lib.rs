@@ -8,7 +8,7 @@ use rust_decimal::Decimal;
 use sqlx::PgPool;
 use sqlx::postgres::PgPoolOptions;
 use storage::types::venue;
-use storage::write::{NewDlmmPoolParams, NewPool, upsert_dlmm_pool};
+use storage::write::{NewLbPoolParams, NewPool, upsert_lb_pool};
 
 /// `None` when unset or empty, never a guessed fallback -- the whole point is a clean skip,
 /// not a silent connect attempt against a URL nobody configured.
@@ -90,7 +90,7 @@ pub async fn reset_pool_fixture(pool: &PgPool, pool_address: &str) {
          DELETE FROM active_bin_snapshots WHERE pool_address = '{escaped}';
          DELETE FROM bin_states WHERE pool_address = '{escaped}';
          DELETE FROM pool_snapshots WHERE pool_address = '{escaped}';
-         DELETE FROM dlmm_pool_state WHERE pool_address = '{escaped}';
+         DELETE FROM lb_pool_state WHERE pool_address = '{escaped}';
          DELETE FROM pool_metrics_5m WHERE pool_address = '{escaped}';
          DELETE FROM pool_metrics_10m WHERE pool_address = '{escaped}';
          DELETE FROM indicators_5m WHERE pool_address = '{escaped}';
@@ -173,16 +173,16 @@ pub async fn fresh_scratch_database(database_url: &str, db_name: &str) -> PgPool
 pub const WRAPPED_SOL: &str = "So11111111111111111111111111111111111111112";
 pub const USDC: &str = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 
-/// A standard DLMM pool + params pair for `pool_address`, built but not written -- callers
+/// A standard bin AMM pool + params pair for `pool_address`, built but not written -- callers
 /// that need to mutate a field before writing (or that only need the shape, e.g. to compare
 /// against a query result) use this directly; [`ensure_pool`]/[`ensure_pool_with`] are the
 /// write-it-for-me convenience on top.
-pub fn sample_pool(pool_address: &str) -> (NewPool, NewDlmmPoolParams) {
+pub fn sample_pool(pool_address: &str) -> (NewPool, NewLbPoolParams) {
     let now = fixture_time();
     (
         NewPool {
             pool_address: pool_address.to_string(),
-            venue: venue::DLMM,
+            venue: venue::BIN_AMM,
             token_x: WRAPPED_SOL.to_string(),
             token_y: USDC.to_string(),
             base_fee_bps: Decimal::new(100, 2),
@@ -198,7 +198,7 @@ pub fn sample_pool(pool_address: &str) -> (NewPool, NewDlmmPoolParams) {
             tags: vec![],
             updated_at: now,
         },
-        NewDlmmPoolParams {
+        NewLbPoolParams {
             pool_address: pool_address.to_string(),
             bin_step: 20,
             base_factor: 10_000,
@@ -214,22 +214,22 @@ pub fn sample_pool(pool_address: &str) -> (NewPool, NewDlmmPoolParams) {
     )
 }
 
-/// A standard DLMM pool + params pair, upserted for `pool_address`. `upsert_dlmm_pool` is
+/// A standard bin AMM pool + params pair, upserted for `pool_address`. `upsert_lb_pool` is
 /// an upsert, so calling this again for the same address is safe and just refreshes it.
 pub async fn ensure_pool(pool: &PgPool, pool_address: &str) {
     ensure_pool_with(pool, pool_address, |_, _| {}).await;
 }
 
-/// Like [`ensure_pool`], but lets the caller adjust the shared/DLMM rows before they are
+/// Like [`ensure_pool`], but lets the caller adjust the shared/bin AMM rows before they are
 /// written -- for scenarios (e.g. risk-gate rejection) that need a non-default field.
 pub async fn ensure_pool_with(
     pool: &PgPool,
     pool_address: &str,
-    edit: impl FnOnce(&mut NewPool, &mut NewDlmmPoolParams),
+    edit: impl FnOnce(&mut NewPool, &mut NewLbPoolParams),
 ) {
     let (mut shared, mut params) = sample_pool(pool_address);
     edit(&mut shared, &mut params);
-    upsert_dlmm_pool(pool, &shared, &params)
+    upsert_lb_pool(pool, &shared, &params)
         .await
         .unwrap_or_else(|e| panic!("upserting fixture pool {pool_address}: {e:?}"));
 }

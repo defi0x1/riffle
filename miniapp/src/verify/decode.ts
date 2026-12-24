@@ -1,5 +1,5 @@
 /**
- * Fixed-layout decoders for the five DLMM instructions this app ever builds a transaction
+ * Fixed-layout decoders for the five bin AMM instructions this app ever builds a transaction
  * around, plus the account lists each one takes -- hand-rolled against a byte cursor rather than
  * a general borsh library. The layouts are small and fixed (no dynamic-length fields beyond one
  * constant, checked pattern -- see the RemainingAccountsInfo check below), so a ~60-line reader

@@ -1,5 +1,5 @@
 use chrono::{DateTime, Utc};
-use dlmm_math::VenueId;
+use lb_math::VenueId;
 use rust_decimal::Decimal;
 
 /// Provenance of a pool's `Indicators` row. `A` is measured from real bin state (the rank
@@ -143,10 +143,10 @@ impl Indicators {
     }
 }
 
-/// `venue` as the `SMALLINT` the migration stores (`0 = DLMM, 1 = DAMM_V2`).
+/// `venue` as the `SMALLINT` the migration stores (`0 = bin AMM, 1 = ranged AMM`).
 pub fn venue_smallint(venue: VenueId) -> i16 {
     match venue {
-        VenueId::Dlmm => 0,
-        VenueId::DammV2 => 1,
+        VenueId::BinAmm => 0,
+        VenueId::RangeAmm => 1,
     }
 }

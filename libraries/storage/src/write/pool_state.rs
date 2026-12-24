@@ -64,7 +64,7 @@ pub async fn insert_pool_snapshots<'e, E: PgExecutor<'e>>(
 }
 
 #[derive(Clone, Debug)]
-pub struct NewDlmmPoolState {
+pub struct NewLbPoolState {
     pub pool_address: String,
     pub ts: DateTime<Utc>,
     pub active_bin_id: i32,
@@ -78,9 +78,9 @@ pub struct NewDlmmPoolState {
     pub dynamic_fee_bps: Decimal,
 }
 
-pub async fn insert_dlmm_pool_states<'e, E: PgExecutor<'e>>(
+pub async fn insert_lb_pool_states<'e, E: PgExecutor<'e>>(
     executor: E,
-    rows: &[NewDlmmPoolState],
+    rows: &[NewLbPoolState],
 ) -> eyre::Result<u64> {
     if rows.is_empty() {
         return Ok(0);
@@ -98,7 +98,7 @@ pub async fn insert_dlmm_pool_states<'e, E: PgExecutor<'e>>(
 
     let result = sqlx::query!(
         r#"
-        INSERT INTO dlmm_pool_state (
+        INSERT INTO lb_pool_state (
             pool_address, ts, active_bin_id, volatility_accumulator, volatility_reference,
             index_reference, last_update_timestamp, base_fee_bps, dynamic_fee_bps
         )
@@ -120,7 +120,7 @@ pub async fn insert_dlmm_pool_states<'e, E: PgExecutor<'e>>(
     )
     .execute(executor)
     .await
-    .wrap_err_with(|| format!("Inserting {} dlmm pool states", rows.len()))?;
+    .wrap_err_with(|| format!("Inserting {} bin AMM pool states", rows.len()))?;
 
     Ok(result.rows_affected())
 }
@@ -130,7 +130,7 @@ pub async fn insert_dlmm_pool_states<'e, E: PgExecutor<'e>>(
 pub async fn insert_pool_state(
     pool: &PgPool,
     snapshots: &[NewPoolSnapshot],
-    dlmm_states: &[NewDlmmPoolState],
+    lb_states: &[NewLbPoolState],
 ) -> eyre::Result<()> {
     let mut tx = pool
         .begin()
@@ -140,8 +140,8 @@ pub async fn insert_pool_state(
     if !snapshots.is_empty() {
         insert_pool_snapshots(&mut *tx, snapshots).await?;
     }
-    if !dlmm_states.is_empty() {
-        insert_dlmm_pool_states(&mut *tx, dlmm_states).await?;
+    if !lb_states.is_empty() {
+        insert_lb_pool_states(&mut *tx, lb_states).await?;
     }
 
     tx.commit()

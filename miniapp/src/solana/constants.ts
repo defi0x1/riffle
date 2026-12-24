@@ -2,14 +2,14 @@ import { PublicKey } from "@solana/web3.js";
 import { sha256 } from "@noble/hashes/sha256";
 
 /**
- * Every program id and PDA seed below is transcribed from the same public Meteora DLMM IDL the
+ * Every program id and PDA seed below is transcribed from the same public bin AMM IDL the
  * backend's instruction builder is transcribed from, plus the well-known SPL program ids. This
  * file has no dependency on backend code -- it is deliberately reconstructed independently, on
  * the client, because the whole point of the verifier (verify/txVerifier.ts) is to check the
  * backend's output against a fixed reference the backend cannot influence.
  */
 
-export const DLMM_PROGRAM_ID = new PublicKey("LBUZKhRxPF3XUpBCjp4YzTKgLccjZhTSDM9YuVaPwxo");
+export const LB_PROGRAM_ID = new PublicKey("LBUZKhRxPF3XUpBCjp4YzTKgLccjZhTSDM9YuVaPwxo");
 export const TOKEN_PROGRAM_ID = new PublicKey("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA");
 export const TOKEN_2022_PROGRAM_ID = new PublicKey("TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb");
 export const ASSOCIATED_TOKEN_PROGRAM_ID = new PublicKey(
@@ -28,7 +28,7 @@ export const COMPUTE_BUDGET_PROGRAM_ID = new PublicKey(
  */
 export const ALLOWED_PROGRAM_IDS: ReadonlySet<string> = new Set(
   [
-    DLMM_PROGRAM_ID,
+    LB_PROGRAM_ID,
     TOKEN_PROGRAM_ID,
     TOKEN_2022_PROGRAM_ID,
     ASSOCIATED_TOKEN_PROGRAM_ID,
@@ -72,14 +72,14 @@ function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
   return true;
 }
 
-export type DlmmInstructionName = keyof typeof INSTRUCTION_DISCRIMINATORS;
+export type LbInstructionName = keyof typeof INSTRUCTION_DISCRIMINATORS;
 
-export function identifyDlmmInstruction(data: Uint8Array): DlmmInstructionName | null {
+export function identifyLbInstruction(data: Uint8Array): LbInstructionName | null {
   if (data.length < 8) return null;
   const prefix = data.slice(0, 8);
   for (const [name, discriminator] of Object.entries(INSTRUCTION_DISCRIMINATORS)) {
     if (bytesEqual(prefix, discriminator)) {
-      return name as DlmmInstructionName;
+      return name as LbInstructionName;
     }
   }
   return null;

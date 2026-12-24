@@ -51,7 +51,7 @@ async fn fetch_pool_summary(
             p.is_blacklisted, p.launchpad,
             d.bin_step, d.base_factor, d.collect_fee_mode
         FROM pools p
-        JOIN dlmm_pool_params d ON d.pool_address = p.pool_address
+        JOIN lb_pool_params d ON d.pool_address = p.pool_address
         WHERE p.pool_address = $1
         "#,
         pool_address,

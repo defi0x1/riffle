@@ -115,7 +115,7 @@ pub async fn insert_swaps(pool: &PgPool, rows: &[NewSwap]) -> eyre::Result<u64> 
 mod tests {
     use super::*;
     use crate::test_support::test_pool;
-    use crate::write::pools::{NewDlmmPoolParams, NewPool, upsert_dlmm_pool};
+    use crate::write::pools::{NewLbPoolParams, NewPool, upsert_lb_pool};
 
     // Fixed, not Utc::now(): ts is part of the primary key, so a deterministic value makes the
     // idempotency assertion below hold across repeated runs against a persistent database, not
@@ -151,7 +151,7 @@ mod tests {
         let now = Utc::now();
         let shared = NewPool {
             pool_address: pool_address.to_string(),
-            venue: crate::types::venue::DLMM,
+            venue: crate::types::venue::BIN_AMM,
             token_x: "So11111111111111111111111111111111111111112".to_string(),
             token_y: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v".to_string(),
             base_fee_bps: Decimal::new(100, 2),
@@ -167,7 +167,7 @@ mod tests {
             tags: vec![],
             updated_at: now,
         };
-        let params = NewDlmmPoolParams {
+        let params = NewLbPoolParams {
             pool_address: pool_address.to_string(),
             bin_step: 20,
             base_factor: 10_000,
@@ -180,7 +180,7 @@ mod tests {
             reward_mint_x: None,
             reward_mint_y: None,
         };
-        upsert_dlmm_pool(pool, &shared, &params).await.unwrap();
+        upsert_lb_pool(pool, &shared, &params).await.unwrap();
     }
 
     #[tokio::test]

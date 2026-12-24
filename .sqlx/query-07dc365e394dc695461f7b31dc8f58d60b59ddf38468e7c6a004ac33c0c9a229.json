@@ -1,0 +1,80 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT pp.id, pp.pool_address, pp.venue, pp.opened_at, pp.entry_price, pp.entry_active_bin,\n               pp.lower_bin, pp.upper_bin, pp.size_usd, pp.size_per_bin, d.bin_step\n        FROM paper_positions pp\n        JOIN lb_pool_params d ON d.pool_address = pp.pool_address\n        WHERE pp.closed_at IS NULL\n        ORDER BY pp.opened_at\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "pool_address",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "venue",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 3,
+        "name": "opened_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 4,
+        "name": "entry_price",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 5,
+        "name": "entry_active_bin",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 6,
+        "name": "lower_bin",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 7,
+        "name": "upper_bin",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 8,
+        "name": "size_usd",
+        "type_info": "Numeric"
+      },
+      {
+        "ordinal": 9,
+        "name": "size_per_bin",
+        "type_info": "Numeric"
+      },
+      {
+        "ordinal": 10,
+        "name": "bin_step",
+        "type_info": "Int2"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "07dc365e394dc695461f7b31dc8f58d60b59ddf38468e7c6a004ac33c0c9a229"
+}

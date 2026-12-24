@@ -180,12 +180,12 @@ impl PaperPositionWorker {
         };
 
         let horizon_days = if regime == Regime::V2 { 0.5 } else { 1.0 };
-        let w_half = dlmm_math::range_half_width(sigma_d, horizon_days);
+        let w_half = lb_math::range_half_width(sigma_d, horizon_days);
         let bin_step_fraction = detail.pool.bin_step as f64 / 10_000.0;
         if bin_step_fraction <= 0.0 {
             return Ok(());
         }
-        let n_bins = dlmm_math::bin_count_for_half_width(w_half, bin_step_fraction) as i32;
+        let n_bins = lb_math::bin_count_for_half_width(w_half, bin_step_fraction) as i32;
         let size_per_bin = v_star / self.engine_cfg.sizing.position_count as f64;
 
         let position = NewPaperPosition {
@@ -272,7 +272,7 @@ impl PaperPositionWorker {
         let width = ((upper - lower) as f64) * (position.bin_step as f64 / 10_000.0);
         let il_usd = if entry_price > 0.0 && width > 0.0 {
             let delta = ((price - entry_price) / entry_price).clamp(-width / 2.0, width / 2.0);
-            dlmm_math::il_spot(size_usd, delta, width)
+            lb_math::il_spot(size_usd, delta, width)
         } else {
             0.0
         };

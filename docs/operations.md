@@ -97,7 +97,7 @@ on today; watch them through the Grafana Postgres panels and the heartbeat log l
 | `IndexerIngestLagGrowing` | `ingest_lag_slots > 750` for 5m (roughly 5 minutes behind, at ~0.4s/slot) | The indexer is falling behind the chain tip but still moving. | Check RPC/Geyser call latency and error rates; confirm the source backend is actually reachable. A source that has silently stopped delivering updates shows as lag that only grows, never plateaus. |
 | `IndexerIngestLagCritical` | `ingest_lag_slots > 3000` for 5m (roughly 20 minutes behind) | Active incident: state and event data being written now is stale enough to affect tiering and scoring decisions downstream. | Restart the source connection or the process if RPC/Geyser health looks fine but lag keeps climbing regardless. |
 | `IndexerStreamReconnectingRepeatedly` | `stream_reconnect_total` up more than 5 in 15m | Geyser-only. A single reconnect is normal; a steady stream of them points at an unstable endpoint or an auth/token problem upstream. | Check the Geyser endpoint's own status page and the token's expiry before assuming it's a local network issue. |
-| `IndexerDecodeFailureRateRising` | `decode_error_total` rate > ~6/min for a given `event_type`, sustained 10m | An on-chain account or event layout changed and `dlmm_decode` no longer matches it, or a specific pool is producing state the decoder was not built to handle. | Check the paired error logs (they carry the pool address) before rolling anything back. If this follows a known DLMM program upgrade, the golden tests in `libraries/dlmm_decode` are the first thing to re-run against a fresh account fetch. |
+| `IndexerDecodeFailureRateRising` | `decode_error_total` rate > ~6/min for a given `event_type`, sustained 10m | An on-chain account or event layout changed and `lb_decode` no longer matches it, or a specific pool is producing state the decoder was not built to handle. | Check the paired error logs (they carry the pool address) before rolling anything back. If this follows a known bin AMM program upgrade, the golden tests in `libraries/lb_decode` are the first thing to re-run against a fresh account fetch. |
 
 Two things the health worker tracks that are **not** wired up as Prometheus metrics: write latency
 (`ingest_health.write_latency_ms` is always written `NULL`) and rows-written throughput (kept
@@ -209,7 +209,7 @@ Three different things can mean "backfill" here, and they fail (and recover) dif
   `--dry-run` first against a large or expensive range to see what it would fetch without touching
   Postgres. See [`docs/configuration.md`](configuration.md#crawler) for every flag.
 
-  What it cannot do: recover **state** -- `pool_snapshots`, `dlmm_pool_state`, `active_bin_snapshots`,
+  What it cannot do: recover **state** -- `pool_snapshots`, `lb_pool_state`, `active_bin_snapshots`,
   `bin_states`. A signature walk only ever sees what a transaction changed, not a full account
   snapshot at a past slot, and reconstructing one would need an archival RPC node. A gap in pool
   *state* during an outage (as opposed to swap/liquidity flow) has no recovery path today.

@@ -112,7 +112,7 @@ mod tests {
             format!("position_addr_{position_id}"),
             wallet,
             pool_address,
-            crate::types::venue::DLMM,
+            crate::types::venue::BIN_AMM,
             Utc::now(),
             100,
             90,

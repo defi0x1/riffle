@@ -1,5 +1,5 @@
 //! Live on-chain reads and the build/simulate helper shared by every tx-build handler. Pool and
-//! position state are read live via RPC (decoded with `dlmm_decode`) rather than from Postgres:
+//! position state are read live via RPC (decoded with `lb_decode`) rather than from Postgres:
 //! the storage layer's own pool/position rows can lag the chain by a poll interval, and a
 //! transaction built from a stale bin range or a stale active bin is exactly the kind of mistake
 //! item 3 (simulate before returning) exists to catch early -- reading live in the first place
@@ -24,7 +24,7 @@ use crate::dto::SimulationDto;
 use crate::error::ApiError;
 
 pub struct LivePool {
-    pub state: dlmm_decode::PoolState,
+    pub state: lb_decode::PoolState,
     pub token_x_program: Pubkey,
     pub token_y_program: Pubkey,
     pub token_x_decimals: u8,
@@ -60,7 +60,7 @@ pub async fn fetch_live_pool(
         Ok(account) => account,
         Err(_) => return Ok(None),
     };
-    let state = dlmm_decode::decode_lb_pair(&account.data)
+    let state = lb_decode::decode_lb_pair(&account.data)
         .wrap_err_with(|| format!("Decoding LbPair {lb_pair}"))
         .map_err(ApiError::Internal)?;
 
@@ -102,12 +102,12 @@ pub async fn fetch_live_pool(
 pub async fn fetch_live_position(
     rpc: &RpcClient,
     position: &Pubkey,
-) -> Result<Option<dlmm_decode::PositionState>, ApiError> {
+) -> Result<Option<lb_decode::PositionState>, ApiError> {
     let account = match rpc.get_account(position).await {
         Ok(account) => account,
         Err(_) => return Ok(None),
     };
-    match dlmm_decode::decode_position_v2(&account.data) {
+    match lb_decode::decode_position_v2(&account.data) {
         Ok(state) => Ok(Some(state)),
         Err(_) => Ok(None),
     }
@@ -119,7 +119,7 @@ pub async fn fetch_live_position(
 /// not a live re-simulation of fee accrual since then, which is exactly what the `estimated`
 /// naming in the miniapp contract's `estimatedFeesXRaw`/`estimatedFeesYRaw` fields signals.
 pub fn pending_fees_in_range(
-    position: &dlmm_decode::PositionState,
+    position: &lb_decode::PositionState,
     min_bin_id: i32,
     max_bin_id: i32,
 ) -> (u64, u64) {

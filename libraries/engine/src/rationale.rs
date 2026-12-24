@@ -1,4 +1,4 @@
-use dlmm_math::{Comparator, RationaleItem};
+use lb_math::{Comparator, RationaleItem};
 
 /// Evaluate one gate condition and record it, whether or not it changes the outcome. This
 /// is the one place a `RationaleItem`'s `passed` is derived from a real comparison; every

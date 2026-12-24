@@ -4,19 +4,15 @@ use solana_sdk::pubkey::Pubkey;
 /// never end up watching a different set of arrays for the same pool state.
 pub(crate) fn bin_array_pda(lb_pair: &Pubkey, index: i64) -> Pubkey {
     Pubkey::find_program_address(
-        &[
-            dlmm_decode::BIN_ARRAY,
-            lb_pair.as_ref(),
-            &index.to_le_bytes(),
-        ],
-        &dlmm_decode::ID,
+        &[lb_decode::BIN_ARRAY, lb_pair.as_ref(), &index.to_le_bytes()],
+        &lb_decode::ID,
     )
     .0
 }
 
 /// Which BinArray a bin id falls in.
 pub(crate) fn bin_array_index(active_bin_id: i32) -> i64 {
-    dlmm_decode::bin_id_to_bin_array_index(active_bin_id) as i64
+    lb_decode::bin_id_to_bin_array_index(active_bin_id) as i64
 }
 
 /// The three BinArrays that matter for a pool's active bin: the one containing it plus its

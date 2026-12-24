@@ -45,7 +45,7 @@ pub async fn reset_pool_fixture(pool: &PgPool, pool_address: &str) {
         "active_bin_snapshots",
         "bin_states",
         "pool_snapshots",
-        "dlmm_pool_state",
+        "lb_pool_state",
         "muted_pools",
         "pool_metrics_5m",
         "indicators_5m",
@@ -111,16 +111,16 @@ pub async fn reset_wallet_fixture(pool: &sqlx::PgPool, wallet_address: &str) {
 // Test-only helper for fixtures that need a pool row to satisfy positions/transaction_intents'
 // FK to pools, mirroring the `ensure_pool` helper duplicated across the existing write:: tests.
 pub async fn ensure_pool_fixture(pool: &sqlx::PgPool, pool_address: &str) {
-    use crate::write::{NewDlmmPoolParams, NewPool, upsert_dlmm_pool};
+    use crate::write::{NewLbPoolParams, NewPool, upsert_lb_pool};
     use chrono::Utc;
     use rust_decimal::Decimal;
 
     let now = Utc::now();
-    upsert_dlmm_pool(
+    upsert_lb_pool(
         pool,
         &NewPool {
             pool_address: pool_address.to_string(),
-            venue: crate::types::venue::DLMM,
+            venue: crate::types::venue::BIN_AMM,
             token_x: "So11111111111111111111111111111111111111112".to_string(),
             token_y: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v".to_string(),
             base_fee_bps: Decimal::new(100, 2),
@@ -136,7 +136,7 @@ pub async fn ensure_pool_fixture(pool: &sqlx::PgPool, pool_address: &str) {
             tags: vec![],
             updated_at: now,
         },
-        &NewDlmmPoolParams {
+        &NewLbPoolParams {
             pool_address: pool_address.to_string(),
             bin_step: 20,
             base_factor: 10_000,

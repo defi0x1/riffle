@@ -64,7 +64,7 @@ pub fn assemble(
         .collect();
 
     // The variance-ratio correction is specified against 5-minute bars; other timeframes get
-    // the naive (uncorrected) daily variance, which `dlmm_math::daily_vol` already handles
+    // the naive (uncorrected) daily variance, which `lb_math::daily_vol` already handles
     // gracefully for an empty autocorrelation slice.
     let autocorrelations = if timeframe == Timeframe::M5 {
         lag_autocorrelations(&log_returns, 6)

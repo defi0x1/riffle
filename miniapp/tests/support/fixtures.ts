@@ -7,7 +7,7 @@ import { PublicKey } from "@solana/web3.js";
 import type { ExpectedAction } from "../../src/verify/types";
 
 /**
- * Loads the golden cross-language fixtures `libraries/dlmm_tx/tests/fixtures.rs` builds and
+ * Loads the golden cross-language fixtures `libraries/lb_tx/tests/fixtures.rs` builds and
  * commits: one unsigned transaction per supported operation, built from the Rust crate's real
  * instruction builders, plus a JSON sidecar describing what the transaction is supposed to mean.
  * This is what lets these tests run the real verifier (src/verify/txVerifier.ts) against bytes
@@ -16,7 +16,7 @@ import type { ExpectedAction } from "../../src/verify/types";
  * real builder did and never notice.
  *
  * Regenerate the fixtures themselves with:
- *   cargo test -p dlmm_tx --test fixtures -- --ignored regenerate_fixtures
+ *   cargo test -p lb_tx --test fixtures -- --ignored regenerate_fixtures
  */
 
 const FIXTURE_DIR = path.join(
@@ -25,7 +25,7 @@ const FIXTURE_DIR = path.join(
   "..",
   "..",
   "fixtures",
-  "dlmm_tx",
+  "lb_tx",
 );
 
 export const FIXTURE_NAMES = [

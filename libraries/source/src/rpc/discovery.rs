@@ -16,7 +16,7 @@ pub async fn discover_pools(client: &RpcClient) -> eyre::Result<Vec<PoolMeta>> {
     let config = RpcProgramAccountsConfig {
         filters: Some(vec![RpcFilterType::Memcmp(Memcmp::new_base58_encoded(
             0,
-            dlmm_decode::LB_PAIR_DISCRIMINATOR.as_slice(),
+            lb_decode::LB_PAIR_DISCRIMINATOR.as_slice(),
         ))]),
         account_config: RpcAccountInfoConfig {
             encoding: Some(UiAccountEncoding::Base64),
@@ -31,7 +31,7 @@ pub async fn discover_pools(client: &RpcClient) -> eyre::Result<Vec<PoolMeta>> {
     };
 
     let accounts = client
-        .get_program_accounts_with_config(&dlmm_decode::ID, config)
+        .get_program_accounts_with_config(&lb_decode::ID, config)
         .await
         .wrap_err_with(|| "Discovering pools via getProgramAccounts")?;
 

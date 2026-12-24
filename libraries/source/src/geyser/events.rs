@@ -7,7 +7,7 @@ use yellowstone_grpc_proto::prelude::{
     SubscribeUpdate, SubscribeUpdateTransaction, subscribe_update::UpdateOneof,
 };
 
-use dlmm_decode::{DecodedEvent, decode_event};
+use lb_decode::{DecodedEvent, decode_event};
 use metrics::DECODE_ERROR_TOTAL;
 
 use crate::{ChainEvent, EventFilter, GeyserConfig};
@@ -87,7 +87,7 @@ fn decode_transaction_events(
             let Some(program_id) = keys.get(instruction.program_id_index as usize) else {
                 continue;
             };
-            if *program_id != dlmm_decode::ID {
+            if *program_id != lb_decode::ID {
                 continue;
             }
 
@@ -195,7 +195,7 @@ mod tests {
     use super::*;
 
     fn program_id_bytes() -> Vec<u8> {
-        dlmm_decode::ID.to_bytes().to_vec()
+        lb_decode::ID.to_bytes().to_vec()
     }
 
     fn tx_with_inner_instruction(slot: u64, data: Vec<u8>) -> SubscribeUpdateTransaction {

@@ -1,7 +1,7 @@
 //! Pure conversions between `engine`'s typed results and the plain rows `storage` persists.
 
-use dlmm_math::RationaleItem;
 use engine::{Indicators, venue_smallint};
+use lb_math::RationaleItem;
 use storage::write::{IndicatorRow, NewRationaleItem};
 use uuid::Uuid;
 
@@ -76,8 +76,8 @@ pub fn config_hash(cfg: &engine::EngineConfig) -> String {
 mod tests {
     use super::*;
     use clap::Parser;
-    use dlmm_math::{Comparator, VenueId};
     use engine::{Quality, Regime};
+    use lb_math::{Comparator, VenueId};
 
     fn t() -> chrono::DateTime<chrono::Utc> {
         chrono::DateTime::parse_from_rfc3339("2026-09-01T00:00:00Z")
@@ -87,7 +87,8 @@ mod tests {
 
     #[test]
     fn test_to_indicator_row_carries_quality_regime_and_venue() {
-        let mut indicators = Indicators::empty("pool1".to_string(), VenueId::Dlmm, t(), Quality::A);
+        let mut indicators =
+            Indicators::empty("pool1".to_string(), VenueId::BinAmm, t(), Quality::A);
         indicators.regime = Some(Regime::V1);
         indicators.r_org = Some(0.42);
 
@@ -101,7 +102,7 @@ mod tests {
 
     #[test]
     fn test_to_indicator_row_with_no_committed_regime_stores_none() {
-        let indicators = Indicators::empty("pool1".to_string(), VenueId::Dlmm, t(), Quality::B);
+        let indicators = Indicators::empty("pool1".to_string(), VenueId::BinAmm, t(), Quality::B);
         let row = to_indicator_row(&indicators);
         assert_eq!(row.quality, "B");
         assert_eq!(row.regime, None);

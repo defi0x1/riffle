@@ -1,7 +1,7 @@
 import bs58 from "bs58";
 import { Message, PublicKey, TransactionInstruction, VersionedTransaction } from "@solana/web3.js";
 
-import { DLMM_PROGRAM_ID } from "../../src/solana/constants";
+import { LB_PROGRAM_ID } from "../../src/solana/constants";
 
 /**
  * Byte-realistic negative fixtures: every function here starts from a genuine, Rust-built
@@ -30,22 +30,22 @@ function applyMutation(bytes: Uint8Array, mutate: (message: Message) => void): U
   return new VersionedTransaction(message, tx.signatures).serialize();
 }
 
-function dlmmInstructionIndex(message: Message): number {
+function lbInstructionIndex(message: Message): number {
   const idx = message.instructions.findIndex((ix) =>
-    message.accountKeys[ix.programIdIndex]?.equals(DLMM_PROGRAM_ID),
+    message.accountKeys[ix.programIdIndex]?.equals(LB_PROGRAM_ID),
   );
   if (idx === -1) {
-    throw new Error("fixture has no DLMM instruction to mutate");
+    throw new Error("fixture has no bin AMM instruction to mutate");
   }
   return idx;
 }
 
-/** Flips every bit of one byte inside the DLMM instruction's argument data (offset counted from
+/** Flips every bit of one byte inside the bin AMM instruction's argument data (offset counted from
  * the start of the data, i.e. byte 0 is the first byte of the 8-byte discriminator). Guaranteed
  * to change the decoded value, since XOR 0xff can never be a no-op. */
-export function flipDlmmInstructionByte(bytes: Uint8Array, byteOffset: number): Uint8Array {
+export function flipLbInstructionByte(bytes: Uint8Array, byteOffset: number): Uint8Array {
   return applyMutation(bytes, (message) => {
-    const idx = dlmmInstructionIndex(message);
+    const idx = lbInstructionIndex(message);
     const ix = message.instructions[idx];
     if (!ix) throw new Error("instruction index out of range");
     const data = bs58.decode(ix.data);
@@ -93,12 +93,12 @@ export function swapAccounts(bytes: Uint8Array, a: PublicKey, b: PublicKey): Uin
   });
 }
 
-/** Overwrites the DLMM instruction's 8-byte discriminator with a different one, leaving every
+/** Overwrites the bin AMM instruction's 8-byte discriminator with a different one, leaving every
  * account and every argument byte after it untouched -- models a backend that builds the wrong
- * DLMM instruction entirely while keeping an otherwise-plausible account list. */
-export function swapDlmmDiscriminator(bytes: Uint8Array, discriminator: Uint8Array): Uint8Array {
+ * bin AMM instruction entirely while keeping an otherwise-plausible account list. */
+export function swapLbDiscriminator(bytes: Uint8Array, discriminator: Uint8Array): Uint8Array {
   return applyMutation(bytes, (message) => {
-    const idx = dlmmInstructionIndex(message);
+    const idx = lbInstructionIndex(message);
     const ix = message.instructions[idx];
     if (!ix) throw new Error("instruction index out of range");
     const data = bs58.decode(ix.data);
@@ -107,27 +107,27 @@ export function swapDlmmDiscriminator(bytes: Uint8Array, discriminator: Uint8Arr
   });
 }
 
-/** Appends an exact duplicate of the DLMM instruction to the message. Every account it touches
+/** Appends an exact duplicate of the bin AMM instruction to the message. Every account it touches
  * already exists in the transaction, so this needs no new account-list entries -- it purely
- * tests the verifier's "exactly one DLMM instruction" check. */
-export function duplicateDlmmInstruction(bytes: Uint8Array): Uint8Array {
+ * tests the verifier's "exactly one bin AMM instruction" check. */
+export function duplicateLbInstruction(bytes: Uint8Array): Uint8Array {
   return applyMutation(bytes, (message) => {
-    const idx = dlmmInstructionIndex(message);
+    const idx = lbInstructionIndex(message);
     const ix = message.instructions[idx];
     if (!ix) throw new Error("instruction index out of range");
     message.instructions.push({ programIdIndex: ix.programIdIndex, accounts: [...ix.accounts], data: ix.data });
   });
 }
 
-/** Pulls the genuine DLMM instruction back out of a fixture as a `TransactionInstruction`, real
+/** Pulls the genuine bin AMM instruction back out of a fixture as a `TransactionInstruction`, real
  * accounts (with their actual signer/writable flags) and real data bytes intact. Lets a test
  * recompile a fresh message around this one real instruction plus something new -- an unrelated
- * decoy instruction, an address-lookup-table message -- without ever hand-encoding the DLMM
+ * decoy instruction, an address-lookup-table message -- without ever hand-encoding the bin AMM
  * instruction itself. */
-export function extractDlmmInstruction(bytes: Uint8Array): TransactionInstruction {
+export function extractLbInstruction(bytes: Uint8Array): TransactionInstruction {
   const tx = VersionedTransaction.deserialize(bytes);
   const message = requireLegacyMessage(tx);
-  const idx = dlmmInstructionIndex(message);
+  const idx = lbInstructionIndex(message);
   const ix = message.instructions[idx];
   if (!ix) throw new Error("instruction index out of range");
   const programId = message.accountKeys[ix.programIdIndex];

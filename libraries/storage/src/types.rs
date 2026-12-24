@@ -5,7 +5,7 @@
 // a new value, not a schema change.
 
 pub mod venue {
-    pub const DLMM: i16 = 0;
+    pub const BIN_AMM: i16 = 0;
 }
 
 pub mod tier {

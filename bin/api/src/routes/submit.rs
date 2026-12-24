@@ -237,7 +237,7 @@ fn decimal_from_raw(raw: Option<u64>, decimals: Option<u8>) -> Option<Decimal> {
     ))
 }
 
-/// Fetches the just-confirmed transaction and decodes its DLMM events looking for one matching
+/// Fetches the just-confirmed transaction and decodes its bin AMM events looking for one matching
 /// `position`, via `select` (one of `tx_events::{add_liquidity_amounts, remove_liquidity_amounts,
 /// claim_fee_amounts}`). `None` on any failure along the way -- an RPC fetch that errors or
 /// returns nothing, or a transaction with no decodable event for this position -- each logged
@@ -249,7 +249,7 @@ async fn recover_event_amounts(
     signature: &Signature,
     position: &Pubkey,
     action_label: &'static str,
-    select: fn(&[dlmm_decode::DecodedEvent], &Pubkey) -> Option<tx_events::RecoveredAmounts>,
+    select: fn(&[lb_decode::DecodedEvent], &Pubkey) -> Option<tx_events::RecoveredAmounts>,
 ) -> Option<tx_events::RecoveredAmounts> {
     let tx = match tx_events::fetch_transaction(&state.rpc, signature).await {
         Ok(tx) => tx,
@@ -262,12 +262,12 @@ async fn recover_event_amounts(
         }
     };
 
-    let events = tx_events::decode_dlmm_events(&tx);
+    let events = tx_events::decode_lb_events(&tx);
     let recovered = select(&events, position);
     if recovered.is_none() {
         tracing::error!(
             %signature, %position, action = action_label,
-            "Confirmed transaction carried no decodable DLMM event for this position"
+            "Confirmed transaction carried no decodable bin AMM event for this position"
         );
     }
     recovered
@@ -301,7 +301,7 @@ fn requested_position(params: &IntentParams) -> Option<Pubkey> {
 /// Records the confirmed intent's position and cash-flow ledger row. `open`'s position address,
 /// entry active bin and bin range come from a live re-read of the now-confirmed accounts.
 /// `add`, `remove` and `claim` all attempt to recover their real amounts by decoding the
-/// confirmed transaction's own DLMM events (see `recover_event_amounts` and `tx_events`); `add`
+/// confirmed transaction's own bin AMM events (see `recover_event_amounts` and `tx_events`); `add`
 /// falls back to the originally requested amounts if that recovery fails (a strategy deposit's
 /// request is a real, if possibly imprecise, number -- unlike remove/claim, which have no
 /// analogous fallback and simply leave their amounts null), and `remove`/`claim` leave their
@@ -556,7 +556,7 @@ mod tests {
             db,
             &NewPool {
                 pool_address: pool_address.to_string(),
-                venue: venue::DLMM,
+                venue: venue::BIN_AMM,
                 token_x: "tokenXsubmittest1111111111111111111111111".to_string(),
                 token_y: "tokenYsubmittest1111111111111111111111111".to_string(),
                 base_fee_bps: Decimal::new(100, 0),
@@ -589,7 +589,7 @@ mod tests {
                 wallet_address: wallet.to_string(),
                 position_id: None,
                 pool_address: pool_address.to_string(),
-                venue: venue::DLMM,
+                venue: venue::BIN_AMM,
                 action: intent_action::OPEN,
                 idempotency_key: format!("open-for-{open_id}"),
                 unsigned_tx_base64: "dW5zaWduZWQ=".to_string(),
@@ -711,7 +711,7 @@ mod tests {
                 wallet_address: wallet.to_string(),
                 position_id: Some(position_id),
                 pool_address: pool_address.to_string(),
-                venue: venue::DLMM,
+                venue: venue::BIN_AMM,
                 action: intent_action::REMOVE,
                 idempotency_key: request.idempotency_key.clone(),
                 unsigned_tx_base64: "dW5zaWduZWQ=".to_string(),

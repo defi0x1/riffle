@@ -16,7 +16,7 @@ use rust_decimal::Decimal;
 use std::str::FromStr;
 use storage::types::{Timeframe, quality, venue};
 use storage::write::{
-    IndicatorRow, NewActiveBinSnapshot, NewBinState, NewDlmmPoolState, NewFeeParamUpdate,
+    IndicatorRow, NewActiveBinSnapshot, NewBinState, NewFeeParamUpdate, NewLbPoolState,
     NewLiquidityEvent, NewOutcome, NewPaperPosition, NewPoolMetrics10mBucket, NewPoolMetricsBucket,
     NewPoolSnapshot, NewPositionMark, NewRationaleItem, NewRegimeStateRow, NewSignal, NewSwap,
     NewToken, NewVolatilityStateRow, insert_active_bin_snapshots, insert_bin_states,
@@ -152,7 +152,7 @@ async fn test_pool_state_replay_is_idempotent() {
         active_tvl_usd: Some(dec("5000")),
         total_fee_bps: dec("30"),
     };
-    let dlmm_state = NewDlmmPoolState {
+    let lb_state = NewLbPoolState {
         pool_address: pool_address.to_string(),
         ts,
         active_bin_id: 8_388_608,
@@ -168,14 +168,14 @@ async fn test_pool_state_replay_is_idempotent() {
         insert_pool_state(
             &pool,
             std::slice::from_ref(&snapshot),
-            std::slice::from_ref(&dlmm_state),
+            std::slice::from_ref(&lb_state),
         )
         .await
         .unwrap();
     }
 
     assert_eq!(row_count(&pool, "pool_snapshots", pool_address).await, 1);
-    assert_eq!(row_count(&pool, "dlmm_pool_state", pool_address).await, 1);
+    assert_eq!(row_count(&pool, "lb_pool_state", pool_address).await, 1);
 }
 
 #[tokio::test]
@@ -233,7 +233,7 @@ async fn test_indicators_5m_upsert_replay_is_idempotent() {
 
     let row = IndicatorRow {
         pool_address: pool_address.to_string(),
-        venue: venue::DLMM,
+        venue: venue::BIN_AMM,
         bucket_start: t(),
         quality: quality::MEASURED.to_string(),
         regime: Some("V1".to_string()),
@@ -285,7 +285,7 @@ async fn test_rationale_replay_is_idempotent() {
         id: signal_id,
         ts: t(),
         pool_address: pool_address.to_string(),
-        venue: venue::DLMM,
+        venue: venue::BIN_AMM,
         timeframe: "5m".to_string(),
         kind: "POTENTIAL".to_string(),
         regime: Some("V1".to_string()),
@@ -296,7 +296,7 @@ async fn test_rationale_replay_is_idempotent() {
     let items = vec![NewRationaleItem {
         signal_id,
         seq: 0,
-        venue: venue::DLMM,
+        venue: venue::BIN_AMM,
         signal: "r_org".to_string(),
         observed: Some("2.5".to_string()),
         cmp: Some(">=".to_string()),
@@ -336,7 +336,7 @@ async fn test_outcome_upsert_replay_is_idempotent() {
             id: position_id,
             signal_id: None,
             pool_address: pool_address.to_string(),
-            venue: venue::DLMM,
+            venue: venue::BIN_AMM,
             opened_at: t(),
             regime: Some("V1".to_string()),
             entry_price: Some(1.5),
@@ -355,7 +355,7 @@ async fn test_outcome_upsert_replay_is_idempotent() {
     let outcome = NewOutcome {
         position_id,
         horizon: "24h".to_string(),
-        venue: venue::DLMM,
+        venue: venue::BIN_AMM,
         finalized_at: t() + chrono::Duration::hours(24),
         fees_real: Some(dec("12.5")),
         fees_predicted: Some(dec("10.0")),
@@ -570,7 +570,7 @@ async fn test_regime_state_and_volatility_state_upserts_are_idempotent_on_replay
     let now = t();
     let regime_row = NewRegimeStateRow {
         pool_address: pool_address.to_string(),
-        venue: venue::DLMM,
+        venue: venue::BIN_AMM,
         timeframe: "1h".to_string(),
         regime: Some("V1".to_string()),
         since: now,
@@ -581,7 +581,7 @@ async fn test_regime_state_and_volatility_state_upserts_are_idempotent_on_replay
     };
     let volatility_row = NewVolatilityStateRow {
         pool_address: pool_address.to_string(),
-        venue: venue::DLMM,
+        venue: venue::BIN_AMM,
         timeframe: "1h".to_string(),
         sigma_fast_variance: 0.001,
         sigma_slow_variance: 0.0005,
@@ -630,7 +630,7 @@ async fn test_insert_position_marks_is_idempotent_on_replay() {
             id: position_id,
             signal_id: None,
             pool_address: pool_address.to_string(),
-            venue: venue::DLMM,
+            venue: venue::BIN_AMM,
             opened_at: t(),
             regime: Some("V1".to_string()),
             entry_price: Some(1.5),

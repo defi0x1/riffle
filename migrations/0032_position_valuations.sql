@@ -9,7 +9,7 @@
 -- This is a new table rather than a widened position_marks. position_marks' primary key and FK
 -- both target paper_positions specifically, and Postgres has no polymorphic foreign key that
 -- would let one time series legitimately reference either paper_positions or positions
--- depending on the row -- the shared-parent-table trick used for pools/dlmm_pool_params (0002)
+-- depending on the row -- the shared-parent-table trick used for pools/lb_pool_params (0002)
 -- does not fit here, since paper_positions and positions describe genuinely different lifecycles
 -- (paper positions carry predicted/regime bookkeeping a real position never has) rather than one
 -- shared shape with venue-specific extensions. Mirroring the column shape into its own table is

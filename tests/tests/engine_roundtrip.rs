@@ -15,11 +15,11 @@
 
 use chrono::{DateTime, Utc};
 use clap::Parser;
-use dlmm_math::{Dlmm, VenueId};
 use engine::regime::RegimeState;
 use engine::volatility::VolatilityState;
 use engine::{EngineConfig, PipelineInput, Regime, rank};
 use integration::require_database;
+use lb_math::{BinAmm, VenueId};
 use rust_decimal::Decimal;
 use scorer::config::PipelineDefaultsConfig;
 use scorer::indicators::to_indicator_row;
@@ -77,7 +77,7 @@ async fn build_input_from_database(
         pool,
         &NewRegimeStateRow {
             pool_address: pool_address.to_string(),
-            venue: venue::DLMM,
+            venue: venue::BIN_AMM,
             timeframe: Timeframe::M5.as_str().to_string(),
             regime: Some(Regime::V1.to_string()),
             since: now - chrono::Duration::days(10),
@@ -94,7 +94,7 @@ async fn build_input_from_database(
         pool,
         &NewVolatilityStateRow {
             pool_address: pool_address.to_string(),
-            venue: venue::DLMM,
+            venue: venue::BIN_AMM,
             timeframe: Timeframe::M5.as_str().to_string(),
             sigma_fast_variance: 0.0,
             sigma_slow_variance: 0.0,
@@ -147,7 +147,7 @@ async fn build_input_from_database(
     // Everything from here on is read back through the real production queries and the same
     // `bin/scorer` conversion functions `IndicatorsWorker::evaluate_pool` calls -- not a
     // reimplementation of any of them.
-    let universe = scoring_universe(pool, venue::DLMM)
+    let universe = scoring_universe(pool, venue::BIN_AMM)
         .await
         .expect("querying scoring universe");
     let pool_meta = universe
@@ -160,14 +160,14 @@ async fn build_input_from_database(
         .expect("querying pool_metrics_5m history");
     let assembled = pipeline::assemble(&history, Timeframe::M5).expect("history must assemble");
 
-    let regime_row = load_regime_state(pool, pool_address, venue::DLMM, Timeframe::M5.as_str())
+    let regime_row = load_regime_state(pool, pool_address, venue::BIN_AMM, Timeframe::M5.as_str())
         .await
         .expect("loading regime state")
         .expect("regime state was just seeded");
     let loaded_regime_state = regime_state_from_row(&regime_row);
     let previous_regime = loaded_regime_state.regime;
 
-    let vol_row = load_volatility_state(pool, pool_address, venue::DLMM, Timeframe::M5.as_str())
+    let vol_row = load_volatility_state(pool, pool_address, venue::BIN_AMM, Timeframe::M5.as_str())
         .await
         .expect("loading volatility state")
         .expect("volatility state was just seeded");
@@ -179,7 +179,7 @@ async fn build_input_from_database(
 
     let input = PipelineInput {
         pool_address: pool_meta.pool_address.clone(),
-        venue: VenueId::Dlmm,
+        venue: VenueId::BinAmm,
         bucket_start: history[0].bucket_start,
         now,
         latest_bar: assembled.latest_bar,
@@ -251,7 +251,7 @@ async fn test_healthy_pool_clears_the_risk_gate_and_is_ranked() {
     let (input, mut vol, mut regime, cfg) =
         build_input_from_database(&pool, pool_address, meme_mint).await;
 
-    let result = rank(input, &Dlmm, &mut vol, &mut regime, &cfg);
+    let result = rank(input, &BinAmm, &mut vol, &mut regime, &cfg);
 
     assert_eq!(
         result.indicators.regime,
@@ -312,7 +312,7 @@ async fn test_pool_with_a_live_mint_authority_is_rejected_by_the_risk_gate() {
     let (input, mut vol, mut regime, cfg) =
         build_input_from_database(&pool, pool_address, meme_mint).await;
 
-    let result = rank(input, &Dlmm, &mut vol, &mut regime, &cfg);
+    let result = rank(input, &BinAmm, &mut vol, &mut regime, &cfg);
 
     assert_eq!(
         result.indicators.regime,

@@ -9,7 +9,7 @@ use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
 use common::Worker;
-use dlmm_decode::{DecodedEvent, LiquidityEventKind};
+use lb_decode::{DecodedEvent, LiquidityEventKind};
 use source::{ChainEvent, EventFilter, Source};
 use storage::types::liquidity_action;
 use storage::write::{NewLiquidityEvent, NewSwap, insert_liquidity_events, insert_swaps};

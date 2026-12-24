@@ -91,6 +91,6 @@ groups:
             decode_error_total for event_type={{ $labels.event_type }} has been increasing
             at more than roughly 6 failures a minute, sustained for 10 minutes, on
             {{ $labels.instance }}. This usually means an on-chain account or event layout
-            changed and the decoder in dlmm_decode no longer matches it, or a specific pool
+            changed and the decoder in lb_decode no longer matches it, or a specific pool
             is producing state the decoder was not built to handle. Check the paired error
             logs (they carry the pool address) before rolling anything back.

@@ -31,7 +31,7 @@ pub async fn open_paper_positions(pool: &PgPool) -> eyre::Result<Vec<OpenPaperPo
         SELECT pp.id, pp.pool_address, pp.venue, pp.opened_at, pp.entry_price, pp.entry_active_bin,
                pp.lower_bin, pp.upper_bin, pp.size_usd, pp.size_per_bin, d.bin_step
         FROM paper_positions pp
-        JOIN dlmm_pool_params d ON d.pool_address = pp.pool_address
+        JOIN lb_pool_params d ON d.pool_address = pp.pool_address
         WHERE pp.closed_at IS NULL
         ORDER BY pp.opened_at
         "#,

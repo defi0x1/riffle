@@ -43,7 +43,7 @@ pub async fn discover_pools(config: &GeyserConfig) -> eyre::Result<Vec<PoolMeta>
                     Some(Ok(update)) => {
                         if let Some(UpdateOneof::Account(acc)) = &update.update_oneof
                             && let Some(info) = &acc.account
-                            && dlmm_decode::decode_lb_pair(&info.data).is_ok()
+                            && lb_decode::decode_lb_pair(&info.data).is_ok()
                             && let Ok(pubkey) = Pubkey::try_from(info.pubkey.as_slice())
                         {
                             pools.insert(pubkey, acc.slot);

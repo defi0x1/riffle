@@ -2,7 +2,7 @@
 
 This describes the system as it exists in the source tree today, plus the shape it is being
 built toward: a backend that indexes pools, ranks them, and -- as of the `wallets` /
-`transaction_intents` schema and `dlmm_tx` instruction builders -- can construct an unsigned
+`transaction_intents` schema and `lb_tx` instruction builders -- can construct an unsigned
 Solana transaction on a user's behalf, but never signs one. Read this alongside
 [`docs/architecture.md`](architecture.md) for how the pieces fit together and
 [`docs/operations.md`](operations.md) for how the system is actually run; this document is
@@ -149,7 +149,7 @@ headline item, not a footnote.
 ## 5. Pre-release audit checklist
 
 Work through this before shipping any version that can move real funds -- i.e., before the
-first release where `dlmm_tx`-built transactions reach a real device with a funded wallet. Each
+first release where `lb_tx`-built transactions reach a real device with a funded wallet. Each
 item is something to run or check, with an expected result, not a box to tick from memory.
 
 **This repository:**

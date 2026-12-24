@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use clap::Parser;
-use dlmm_math::{Comparator, RationaleItem};
+use lb_math::{Comparator, RationaleItem};
 
 use crate::indicators::Regime;
 use crate::rationale;
@@ -28,7 +28,7 @@ pub struct RiskGateConfig {
     /// Token-2022 transfer fee must be at or below this (bps) to pass.
     #[arg(long, env, default_value_t = 100)]
     pub transfer_fee_bps_max: u16,
-    /// Depth on another venue (or a CEX listing) must reach this fraction of DLMM depth
+    /// Depth on another venue (or a CEX listing) must reach this fraction of bin AMM depth
     /// to pass the liquidity-elsewhere check.
     #[arg(long, env, default_value_t = 0.20)]
     pub other_venue_min_depth_ratio: f64,

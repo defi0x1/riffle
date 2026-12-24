@@ -22,7 +22,7 @@ pub async fn watch_set(pool: &PgPool) -> eyre::Result<Vec<WatchedPool>> {
         r#"
         SELECT p.pool_address, p.venue, p.token_x, p.token_y, d.bin_step, p.tier_changed_at
         FROM pools p
-        JOIN dlmm_pool_params d ON d.pool_address = p.pool_address
+        JOIN lb_pool_params d ON d.pool_address = p.pool_address
         WHERE p.tier = $1
         ORDER BY p.pool_address
         "#,

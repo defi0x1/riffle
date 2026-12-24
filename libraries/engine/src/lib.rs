@@ -1,5 +1,5 @@
 //! The decision pipeline: volatility, regime, risk gate, organic flow, fee forecast,
-//! ranking, sizing, triggers. Orchestrates `dlmm_math`'s formulas against pool state and
+//! ranking, sizing, triggers. Orchestrates `lb_math`'s formulas against pool state and
 //! produces the `Indicators` row persisted per pool per timeframe, plus a typed rationale
 //! trail covering every stage whether or not it changed the outcome.
 

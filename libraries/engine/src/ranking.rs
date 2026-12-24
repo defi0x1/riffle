@@ -1,5 +1,5 @@
 use clap::Parser;
-use dlmm_math::{Comparator, PoolState, RationaleItem, Venue, VolEstimate};
+use lb_math::{Comparator, PoolState, RationaleItem, Venue, VolEstimate};
 
 use crate::indicators::Regime;
 use crate::rationale;
@@ -186,16 +186,16 @@ pub fn evaluate<V: Venue>(
     let geometry = venue.lvr_geometry(&input.pool);
 
     let h_jit = cfg.h_jit(regime);
-    let r_gross = dlmm_math::r_ratio(
+    let r_gross = lb_math::r_ratio(
         f_hat,
         tau_a,
         geometry,
         input.pool.protocol_share,
         input.vol.sigma_d,
     );
-    let r_org = dlmm_math::r_org(r_gross, input.phi_org, h_jit);
+    let r_org = lb_math::r_org(r_gross, input.phi_org, h_jit);
 
-    let y_fee_daily = dlmm_math::y_fee(input.pool.protocol_share, f_hat, tau_a, h_jit, l_a, 0.0);
+    let y_fee_daily = lb_math::y_fee(input.pool.protocol_share, f_hat, tau_a, h_jit, l_a, 0.0);
     let y_fee_annual = y_fee_daily * 365.0;
 
     let vol_tvl_24h = if input.tvl_usd > 0.0 {
@@ -267,7 +267,7 @@ pub fn evaluate<V: Venue>(
 
     let attractive = rationale.iter().all(|r| r.passed);
 
-    let m_star = dlmm_math::self_dilution_cap(
+    let m_star = lb_math::self_dilution_cap(
         l_a,
         input.pool.protocol_share,
         f_hat,

@@ -49,7 +49,7 @@ impl StateBuffer {
 
 #[cfg(test)]
 mod tests {
-    use dlmm_decode::PoolState;
+    use lb_decode::PoolState;
 
     use super::*;
 

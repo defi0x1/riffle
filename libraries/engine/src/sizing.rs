@@ -1,5 +1,5 @@
 use clap::Parser;
-use dlmm_math::{Comparator, RationaleItem};
+use lb_math::{Comparator, RationaleItem};
 
 use crate::indicators::Regime;
 use crate::rationale;
@@ -107,18 +107,18 @@ pub fn evaluate(
     regime: Regime,
     cfg: &SizingConfig,
 ) -> (SizingOutput, Vec<RationaleItem>) {
-    let m_dilution = dlmm_math::self_dilution_cap(
+    let m_dilution = lb_math::self_dilution_cap(
         input.active_bin_liquidity,
         input.protocol_share,
         input.fee_rate,
         input.tau_a,
         cfg.annual_hurdle,
     );
-    let m_share = dlmm_math::share_cap(input.active_bin_liquidity, cfg.theta_max(regime));
-    let v_tvl = dlmm_math::tvl_cap(input.tvl_usd, cfg.pi_max(regime));
-    let v_car = dlmm_math::car_cap(input.regime_capital, cfg.car_fraction(regime));
+    let m_share = lb_math::share_cap(input.active_bin_liquidity, cfg.theta_max(regime));
+    let v_tvl = lb_math::tvl_cap(input.tvl_usd, cfg.pi_max(regime));
+    let v_car = lb_math::car_cap(input.regime_capital, cfg.car_fraction(regime));
     let quarter_kelly_fraction =
-        dlmm_math::quarter_kelly(input.mu_fee, input.mu_arb, input.sigma_hat);
+        lb_math::quarter_kelly(input.mu_fee, input.mu_arb, input.sigma_hat);
     let kelly_cap = quarter_kelly_fraction * input.regime_capital;
 
     let n_m_share = cfg.position_count as f64 * m_share;
@@ -130,7 +130,7 @@ pub fn evaluate(
         input.free_capital,
     ];
     let v_min = cfg.v_min(regime);
-    let v_star = dlmm_math::position_size(&caps, v_min);
+    let v_star = lb_math::position_size(&caps, v_min);
 
     let binding_min = caps.iter().cloned().fold(f64::INFINITY, f64::min);
     let rationale = vec![

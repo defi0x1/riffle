@@ -1,4 +1,4 @@
--- Real on-chain counterpart to paper_positions (0018): a DLMM PositionV2 account with an
+-- Real on-chain counterpart to paper_positions (0018): a bin AMM PositionV2 account with an
 -- owner, a pool and a bin range. Deliberately mirrors paper_positions' shape wherever the same
 -- fact is being recorded -- pool_address / venue / opened_at / lower_bin / upper_bin /
 -- entry_active_bin / closed_at / close_reason all mean exactly what they mean there, open is

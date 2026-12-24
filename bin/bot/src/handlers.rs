@@ -1,7 +1,7 @@
 // Turns a parsed Command into a rendered message. This is the only module that calls into
 // `storage`, and it never issues SQL of its own -- every function here is a query or write
 // function that already exists in that crate, composed and formatted. The one exception is
-// `dlmm_math::bin_price`/`bin_resolvable`, pure computation over an already-fetched bin step,
+// `lb_math::bin_price`/`bin_resolvable`, pure computation over an already-fetched bin step,
 // not a new data source.
 //
 // Fund-moving commands (open/add/remove/claim/close) never build, sign or submit anything --
@@ -20,8 +20,8 @@
 use std::collections::HashSet;
 
 use chrono::Utc;
-use dlmm_math::{bin_price, bin_resolvable};
 use eyre::WrapErr;
+use lb_math::{bin_price, bin_resolvable};
 use rust_decimal::Decimal;
 use sqlx::PgPool;
 
@@ -146,7 +146,7 @@ pub async fn dispatch(
 async fn top(pool: &PgPool, tf: Timeframe, max_rows: usize) -> eyre::Result<String> {
     let mut rows = top_pools(
         pool,
-        venue::DLMM,
+        venue::BIN_AMM,
         tf,
         max_rows as i64 * CANDIDATE_MULTIPLIER,
     )
@@ -164,7 +164,7 @@ async fn top(pool: &PgPool, tf: Timeframe, max_rows: usize) -> eyre::Result<Stri
 }
 
 async fn volume(pool: &PgPool, tf: Timeframe, max_rows: usize) -> eyre::Result<String> {
-    let rows: Vec<VolumeRanking> = volume_ranked_pools(pool, venue::DLMM, tf, max_rows as i64)
+    let rows: Vec<VolumeRanking> = volume_ranked_pools(pool, venue::BIN_AMM, tf, max_rows as i64)
         .await
         .wrap_err_with(|| "Loading volume ranking")?;
 
@@ -173,7 +173,7 @@ async fn volume(pool: &PgPool, tf: Timeframe, max_rows: usize) -> eyre::Result<S
 
 async fn potential(pool: &PgPool, tf: Timeframe, chat_id: i64) -> eyre::Result<String> {
     let filters = PotentialPoolFilters::default();
-    let rows: Vec<PoolRanking> = potential_pools(pool, venue::DLMM, tf, &filters)
+    let rows: Vec<PoolRanking> = potential_pools(pool, venue::BIN_AMM, tf, &filters)
         .await
         .wrap_err_with(|| "Loading potential pools")?;
 

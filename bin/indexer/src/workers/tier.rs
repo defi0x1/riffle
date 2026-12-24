@@ -96,12 +96,12 @@ impl TierWorker {
         let exploration_n = exploration_n.clamp(0, cap);
         let rank_slots = cap - exploration_n;
 
-        let ranked = top_pools(&self.pool, venue::DLMM, Timeframe::M10, rank_slots)
+        let ranked = top_pools(&self.pool, venue::BIN_AMM, Timeframe::M10, rank_slots)
             .await
             .wrap_err_with(|| "Loading ranked screening candidates")?;
         let safe_ranked = top_pools(
             &self.pool,
-            venue::DLMM,
+            venue::BIN_AMM,
             Timeframe::M10,
             rank_slots + self.demotion_margin.max(0),
         )

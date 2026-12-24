@@ -9,7 +9,7 @@ use yellowstone_grpc_proto::prelude::{
     CommitmentLevel, SubscribeRequest, SubscribeUpdate, subscribe_update::UpdateOneof,
 };
 
-use dlmm_decode::{BinArrayState, PoolState, decode_bin_array, decode_lb_pair};
+use lb_decode::{BinArrayState, PoolState, decode_bin_array, decode_lb_pair};
 use metrics::DECODE_ERROR_TOTAL;
 
 use crate::bin_array::bin_array_index;
@@ -320,7 +320,7 @@ pub fn state_stream(config: &GeyserConfig, watched: WatchSet) -> BoxStream<'stat
 mod tests {
     use solana_sdk::pubkey::Pubkey;
 
-    use dlmm_decode::PoolStatus;
+    use lb_decode::PoolStatus;
 
     use super::*;
 

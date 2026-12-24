@@ -16,19 +16,19 @@ use solana_rpc_client::nonblocking::rpc_client::RpcClient;
 use solana_sdk::pubkey::Pubkey;
 use sqlx::PgPool;
 
-use dlmm_decode::{PoolState, PoolStatus};
+use lb_decode::{PoolState, PoolStatus};
 use source::rpc::StatePoller;
-use storage::write::{NewDlmmPoolParams, NewPool, upsert_dlmm_pool};
+use storage::write::{NewLbPoolParams, NewPool, upsert_lb_pool};
 
 fn decimal_from_f64(x: f64) -> eyre::Result<Decimal> {
     Decimal::from_f64_retain(x).ok_or_else(|| eyre::eyre!("{x} is not representable as Decimal"))
 }
 
-/// Same fee-rate derivation the indexer uses for the same reason: delegating to `dlmm_math`
+/// Same fee-rate derivation the indexer uses for the same reason: delegating to `lb_math`
 /// keeps this bit-exact with what the on-chain program itself would compute, rather than a
 /// second reimplementation of the fee curve drifting from the first.
 fn base_fee_bps(state: &PoolState) -> eyre::Result<Decimal> {
-    let base = dlmm_math::base_fee_rate(
+    let base = lb_math::base_fee_rate(
         state.bin_step,
         state.base_factor,
         state.base_fee_power_factor,
@@ -37,10 +37,7 @@ fn base_fee_bps(state: &PoolState) -> eyre::Result<Decimal> {
     decimal_from_f64(base * 10_000.0)
 }
 
-fn pool_rows(
-    pool_address: &Pubkey,
-    state: &PoolState,
-) -> eyre::Result<(NewPool, NewDlmmPoolParams)> {
+fn pool_rows(pool_address: &Pubkey, state: &PoolState) -> eyre::Result<(NewPool, NewLbPoolParams)> {
     let status = match state.status {
         PoolStatus::Enabled => 0,
         PoolStatus::Disabled => 1,
@@ -49,7 +46,7 @@ fn pool_rows(
 
     let shared = NewPool {
         pool_address: pool_address.to_string(),
-        venue: storage::types::venue::DLMM,
+        venue: storage::types::venue::BIN_AMM,
         token_x: state.token_x_mint.to_string(),
         token_y: state.token_y_mint.to_string(),
         base_fee_bps: base_fee_bps(state)?,
@@ -69,7 +66,7 @@ fn pool_rows(
         updated_at: now,
     };
 
-    let params = NewDlmmPoolParams {
+    let params = NewLbPoolParams {
         pool_address: pool_address.to_string(),
         bin_step: state.bin_step as i16,
         base_factor: state.base_factor as i32,
@@ -78,7 +75,7 @@ fn pool_rows(
         reduction_factor: state.reduction_factor as i32,
         variable_fee_control: state.variable_fee_control as i32,
         max_volatility_accumulator: state.max_volatility_accumulator as i32,
-        // DLMM's `collect_fee_mode` is not yet surfaced by the account decoder; 0 matches
+        // bin AMM's `collect_fee_mode` is not yet surfaced by the account decoder; 0 matches
         // the indexer's own placeholder for the same field.
         collect_fee_mode: 0,
         reward_mint_x: None,
@@ -88,8 +85,8 @@ fn pool_rows(
     Ok((shared, params))
 }
 
-/// Fetches the pool's current on-chain state and upserts its `pools` + `dlmm_pool_params`
-/// rows. Safe to call every run: `upsert_dlmm_pool` is a plain upsert, so a pool already known
+/// Fetches the pool's current on-chain state and upserts its `pools` + `lb_pool_params`
+/// rows. Safe to call every run: `upsert_lb_pool` is a plain upsert, so a pool already known
 /// to the live indexer is only ever refreshed, never duplicated or reset.
 pub async fn ensure_pool_row(
     db: &PgPool,
@@ -112,7 +109,7 @@ pub async fn ensure_pool_row(
     };
 
     let (shared, params) = pool_rows(pool, &state)?;
-    upsert_dlmm_pool(db, &shared, &params)
+    upsert_lb_pool(db, &shared, &params)
         .await
         .wrap_err_with(|| format!("Upserting pool row for {pool}"))?;
 
@@ -158,7 +155,7 @@ mod tests {
 
         assert_eq!(shared.pool_address, pool.to_string());
         assert_eq!(shared.status, 0);
-        assert_eq!(shared.venue, storage::types::venue::DLMM);
+        assert_eq!(shared.venue, storage::types::venue::BIN_AMM);
         assert_eq!(params.bin_step, 20);
         assert_eq!(params.collect_fee_mode, 0);
     }

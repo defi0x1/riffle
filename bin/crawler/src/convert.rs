@@ -1,6 +1,6 @@
 //! Turns one fetched transaction into the same domain events the Geyser backend produces
 //! live, then into the storage rows the indexer's event worker writes. The decode step
-//! (`dlmm_decode::decode_event` over each self-CPI inner instruction) is identical to what
+//! (`lb_decode::decode_event` over each self-CPI inner instruction) is identical to what
 //! `source::geyser::events` does; the difference here is upstream of that -- the bytes come
 //! from a historical `getTransaction` response instead of a subscription push, which is also
 //! why a real signature and instruction index are available instead of the synthetic key the
@@ -13,7 +13,7 @@ use solana_transaction_status_client_types::{
     UiTransactionStatusMeta,
 };
 
-use dlmm_decode::{DecodedEvent, LiquidityEventKind, decode_event};
+use lb_decode::{DecodedEvent, LiquidityEventKind, decode_event};
 use storage::types::liquidity_action;
 use storage::write::{NewLiquidityEvent, NewSwap};
 
@@ -59,7 +59,7 @@ fn account_keys(meta: &UiTransactionStatusMeta, message_keys: &[String]) -> Vec<
     keys
 }
 
-/// Decodes every DLMM self-CPI event out of one transaction. Returns nothing for a
+/// Decodes every bin AMM self-CPI event out of one transaction. Returns nothing for a
 /// failed transaction (its inner instructions never committed, so a "swap" decoded from one
 /// would describe liquidity movement that never happened) or one with no metadata at all.
 pub fn decode_transaction(
@@ -80,7 +80,7 @@ pub fn decode_transaction(
     };
 
     let keys = account_keys(meta, &message.account_keys);
-    let program_id = dlmm_decode::ID.to_string();
+    let program_id = lb_decode::ID.to_string();
 
     let Some(inner_groups): Option<Vec<_>> = Option::from(meta.inner_instructions.clone()) else {
         return Vec::new();
@@ -193,7 +193,7 @@ pub fn append_rows(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use dlmm_decode::{DecodedClaimFee, DecodedLiquidityEvent, DecodedSwap};
+    use lb_decode::{DecodedClaimFee, DecodedLiquidityEvent, DecodedSwap};
 
     fn pk(seed: u8) -> Pubkey {
         Pubkey::new_from_array([seed; 32])
@@ -389,7 +389,7 @@ mod tests {
         let pool = pk(1);
         let tx = tx_with_inner_instructions(
             10,
-            vec![pool.to_string(), dlmm_decode::ID.to_string()],
+            vec![pool.to_string(), lb_decode::ID.to_string()],
             vec![compiled_group(0, 1, &[9, 9, 9])],
             Some(solana_sdk::transaction::TransactionError::AccountNotFound),
         );
@@ -397,13 +397,13 @@ mod tests {
     }
 
     // Hand-encodes a real `Swap` self-CPI event payload (Anchor event tag + discriminator +
-    // Borsh body, all little-endian, matching `dlmm_decode::events::wire::SwapWire`'s field
+    // Borsh body, all little-endian, matching `lb_decode::events::wire::SwapWire`'s field
     // order) so the ix_index-combining and pool-filtering logic is exercised against an
     // actually decodable event, not just junk bytes.
     fn encode_swap_event(lb_pair: Pubkey, trader: Pubkey) -> Vec<u8> {
         let mut data = Vec::new();
-        data.extend_from_slice(dlmm_decode::EVENT_IX_TAG.as_slice());
-        data.extend_from_slice(&dlmm_decode::discriminator("event", "Swap"));
+        data.extend_from_slice(lb_decode::EVENT_IX_TAG.as_slice());
+        data.extend_from_slice(&lb_decode::discriminator("event", "Swap"));
         data.extend_from_slice(lb_pair.as_ref());
         data.extend_from_slice(trader.as_ref());
         data.extend_from_slice(&10i32.to_le_bytes()); // start_bin_id
@@ -447,7 +447,7 @@ mod tests {
         };
         let tx = tx_with_inner_instructions(
             10,
-            vec![pool.to_string(), dlmm_decode::ID.to_string()],
+            vec![pool.to_string(), lb_decode::ID.to_string()],
             vec![group],
             None,
         );
@@ -474,7 +474,7 @@ mod tests {
         let payload = encode_swap_event(other_pool, pk(2));
         let tx = tx_with_inner_instructions(
             10,
-            vec![pool.to_string(), dlmm_decode::ID.to_string()],
+            vec![pool.to_string(), lb_decode::ID.to_string()],
             vec![compiled_group(0, 1, &payload)],
             None,
         );
@@ -485,7 +485,7 @@ mod tests {
     fn test_event_pool_is_none_for_position_close() {
         assert_eq!(
             event_pool(&DecodedEvent::PositionClose(
-                dlmm_decode::DecodedPositionClose {
+                lb_decode::DecodedPositionClose {
                     position: pk(1),
                     owner: pk(2),
                 }

@@ -210,12 +210,12 @@ dependencies = [
  "chrono",
  "clap",
  "common",
- "dlmm_decode",
- "dlmm_tx",
  "eyre",
  "futures",
  "hmac 0.12.1",
  "humantime",
+ "lb_decode",
+ "lb_tx",
  "logger",
  "metrics",
  "percent-encoding",
@@ -701,10 +701,10 @@ dependencies = [
  "chrono",
  "clap",
  "common",
- "dlmm_math",
  "eyre",
  "futures",
  "humantime",
+ "lb_math",
  "logger",
  "metrics",
  "reqwest 0.12.28",
@@ -1075,10 +1075,10 @@ dependencies = [
  "chrono",
  "clap",
  "common",
- "dlmm_decode",
- "dlmm_math",
  "eyre",
  "humantime",
+ "lb_decode",
+ "lb_math",
  "logger",
  "rust_decimal",
  "serde",
@@ -1384,41 +1384,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "dlmm_decode"
-version = "0.1.0"
-dependencies = [
- "borsh 1.8.1",
- "bytemuck",
- "eyre",
- "solana-sdk",
- "thiserror 2.0.20",
-]
-
-[[package]]
-name = "dlmm_math"
-version = "0.1.0"
-dependencies = [
- "proptest",
- "thiserror 2.0.20",
-]
-
-[[package]]
-name = "dlmm_tx"
-version = "0.1.0"
-dependencies = [
- "bincode",
- "borsh 1.8.1",
- "dlmm_decode",
- "eyre",
- "serde_json",
- "solana-rpc-client",
- "solana-rpc-client-api",
- "solana-sdk",
- "solana-transaction-error",
- "thiserror 2.0.20",
-]
-
-[[package]]
 name = "dotenvy"
 version = "0.15.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1498,9 +1463,9 @@ version = "0.1.0"
 dependencies = [
  "chrono",
  "clap",
- "dlmm_math",
  "eyre",
  "humantime",
+ "lb_math",
  "rust_decimal",
  "serde",
 ]
@@ -2384,11 +2349,11 @@ dependencies = [
  "chrono",
  "clap",
  "common",
- "dlmm_decode",
- "dlmm_math",
  "eyre",
  "futures",
  "humantime",
+ "lb_decode",
+ "lb_math",
  "logger",
  "metrics",
  "rust_decimal",
@@ -2452,9 +2417,9 @@ version = "0.1.0"
 dependencies = [
  "chrono",
  "clap",
- "dlmm_math",
  "engine",
  "eyre",
+ "lb_math",
  "rust_decimal",
  "scorer",
  "serde_json",
@@ -2573,6 +2538,41 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "bbd2bcb4c963f2ddae06a2efc7e9f3591312473c50c6685e1f298068316e66fe"
 dependencies = [
  "spin",
+]
+
+[[package]]
+name = "lb_decode"
+version = "0.1.0"
+dependencies = [
+ "borsh 1.8.1",
+ "bytemuck",
+ "eyre",
+ "solana-sdk",
+ "thiserror 2.0.20",
+]
+
+[[package]]
+name = "lb_math"
+version = "0.1.0"
+dependencies = [
+ "proptest",
+ "thiserror 2.0.20",
+]
+
+[[package]]
+name = "lb_tx"
+version = "0.1.0"
+dependencies = [
+ "bincode",
+ "borsh 1.8.1",
+ "eyre",
+ "lb_decode",
+ "serde_json",
+ "solana-rpc-client",
+ "solana-rpc-client-api",
+ "solana-sdk",
+ "solana-transaction-error",
+ "thiserror 2.0.20",
 ]
 
 [[package]]
@@ -4045,10 +4045,10 @@ dependencies = [
  "chrono",
  "clap",
  "common",
- "dlmm_math",
  "engine",
  "eyre",
  "humantime",
+ "lb_math",
  "logger",
  "metrics",
  "rust_decimal",
@@ -6119,10 +6119,10 @@ dependencies = [
  "bincode",
  "clap",
  "common",
- "dlmm_decode",
  "eyre",
  "futures",
  "humantime",
+ "lb_decode",
  "metrics",
  "reqwest 0.12.28",
  "reqwest-middleware",

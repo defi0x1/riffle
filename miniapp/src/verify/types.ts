@@ -85,7 +85,7 @@ export interface VerificationContext {
 
 export interface DecodedSummary {
   instructionCount: number;
-  dlmmAction: string;
+  lbAction: string;
   programIds: string[];
 }
 

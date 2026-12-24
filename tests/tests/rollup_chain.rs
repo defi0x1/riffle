@@ -17,7 +17,7 @@ use scorer::rollup::build_bucket_from_raw;
 use sqlx::Row;
 use storage::types::Timeframe;
 use storage::write::{
-    NewActiveBinSnapshot, NewDlmmPoolState, NewLiquidityEvent, NewPoolMetrics10mBucket,
+    NewActiveBinSnapshot, NewLbPoolState, NewLiquidityEvent, NewPoolMetrics10mBucket,
     NewPoolSnapshot, NewSwap, insert_active_bin_snapshots, insert_liquidity_events,
     insert_pool_state, insert_swaps, upsert_pool_metrics_5m, upsert_pool_metrics_10m,
 };
@@ -178,7 +178,7 @@ async fn test_rollup_chain_aggregates_sums_opens_closes_highs_lows_and_omits_idl
     .await
     .unwrap();
 
-    // One pool_snapshot/dlmm_pool_state observation per 5-minute bucket -- this is what
+    // One pool_snapshot/lb_pool_state observation per 5-minute bucket -- this is what
     // marks a bucket as "observed" at all; without one, build_bucket_from_raw must return
     // None regardless of swap/liquidity activity.
     insert_pool_state(
@@ -194,7 +194,7 @@ async fn test_rollup_chain_aggregates_sums_opens_closes_highs_lows_and_omits_idl
             active_tvl_usd: Some(Decimal::new(50_000, 0)),
             total_fee_bps: Decimal::new(30, 2),
         }],
-        &[NewDlmmPoolState {
+        &[NewLbPoolState {
             pool_address: active.to_string(),
             ts: bucket0_start + chrono::Duration::minutes(4) + chrono::Duration::seconds(30),
             active_bin_id: 100,
@@ -221,7 +221,7 @@ async fn test_rollup_chain_aggregates_sums_opens_closes_highs_lows_and_omits_idl
             active_tvl_usd: Some(Decimal::new(51_000, 0)),
             total_fee_bps: Decimal::new(30, 2),
         }],
-        &[NewDlmmPoolState {
+        &[NewLbPoolState {
             pool_address: active.to_string(),
             ts: bucket1_start + chrono::Duration::minutes(4) + chrono::Duration::seconds(30),
             active_bin_id: 105,

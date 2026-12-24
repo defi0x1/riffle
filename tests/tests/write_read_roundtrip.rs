@@ -13,8 +13,8 @@ use storage::queries::{
 };
 use storage::types::{liquidity_action, venue};
 use storage::write::{
-    NewActiveBinSnapshot, NewBinState, NewDlmmPoolState, NewLiquidityEvent, NewPoolSnapshot,
-    NewSwap, NewToken, insert_active_bin_snapshots, insert_bin_states, insert_liquidity_events,
+    NewActiveBinSnapshot, NewBinState, NewLbPoolState, NewLiquidityEvent, NewPoolSnapshot, NewSwap,
+    NewToken, insert_active_bin_snapshots, insert_bin_states, insert_liquidity_events,
     insert_pool_state, insert_swaps, upsert_token,
 };
 
@@ -120,7 +120,7 @@ async fn test_pool_metadata_round_trips_through_scoring_universe() {
     .await
     .unwrap();
 
-    let universe = scoring_universe(&pool, venue::DLMM).await.unwrap();
+    let universe = scoring_universe(&pool, venue::BIN_AMM).await.unwrap();
     let row = universe
         .iter()
         .find(|p| p.pool_address == pool_address)
@@ -438,7 +438,7 @@ async fn test_pool_state_round_trips_through_rollup_source() {
         active_tvl_usd: Some(dec("123456.123456789012345678")),
         total_fee_bps: dec("30.5"),
     };
-    let dlmm_state = NewDlmmPoolState {
+    let lb_state = NewLbPoolState {
         pool_address: pool_address.to_string(),
         ts,
         active_bin_id: 8_388_612,
@@ -453,7 +453,7 @@ async fn test_pool_state_round_trips_through_rollup_source() {
     insert_pool_state(
         &pool,
         std::slice::from_ref(&snapshot),
-        std::slice::from_ref(&dlmm_state),
+        std::slice::from_ref(&lb_state),
     )
     .await
     .unwrap();
@@ -470,7 +470,7 @@ async fn test_pool_state_round_trips_through_rollup_source() {
     assert_eq!(row.tvl_usd, snapshot.tvl_usd);
     assert_eq!(row.active_tvl_usd, snapshot.active_tvl_usd);
     assert_eq!(row.total_fee_bps, Some(snapshot.total_fee_bps));
-    assert_eq!(row.active_bin_open, Some(dlmm_state.active_bin_id));
-    assert_eq!(row.active_bin_close, Some(dlmm_state.active_bin_id));
-    assert_eq!(row.va_close, Some(dlmm_state.volatility_accumulator));
+    assert_eq!(row.active_bin_open, Some(lb_state.active_bin_id));
+    assert_eq!(row.active_bin_close, Some(lb_state.active_bin_id));
+    assert_eq!(row.va_close, Some(lb_state.volatility_accumulator));
 }

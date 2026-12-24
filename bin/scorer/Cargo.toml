@@ -8,7 +8,7 @@ common = { workspace = true }
 storage = { workspace = true }
 sqlx = { workspace = true }
 engine = { workspace = true }
-dlmm_math = { workspace = true }
+lb_math = { workspace = true }
 logger = { workspace = true }
 metrics = { workspace = true }
 clap = { workspace = true }

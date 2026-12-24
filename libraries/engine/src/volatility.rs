@@ -1,5 +1,5 @@
 use chrono::{DateTime, Utc};
-use dlmm_math::{Comparator, RationaleItem};
+use lb_math::{Comparator, RationaleItem};
 
 use crate::rationale;
 
@@ -36,11 +36,11 @@ impl VolatilityState {
 
     /// Fold one new bar into both EWMAs.
     pub fn observe(&mut self, bar: OhlcBar) {
-        let sq = dlmm_math::garman_klass_variance(bar.open, bar.high, bar.low, bar.close);
+        let sq = lb_math::garman_klass_variance(bar.open, bar.high, bar.low, bar.close);
         self.sigma_fast_variance =
-            dlmm_math::ewma_update(self.sigma_fast_variance, sq, dlmm_math::LAMBDA_FAST);
+            lb_math::ewma_update(self.sigma_fast_variance, sq, lb_math::LAMBDA_FAST);
         self.sigma_slow_variance =
-            dlmm_math::ewma_update(self.sigma_slow_variance, sq, dlmm_math::LAMBDA_SLOW);
+            lb_math::ewma_update(self.sigma_slow_variance, sq, lb_math::LAMBDA_SLOW);
     }
 
     fn history_days(&self, now: DateTime<Utc>) -> f64 {
@@ -76,7 +76,7 @@ pub fn evaluate(
     decay_window_secs: f64,
     now: DateTime<Utc>,
 ) -> (VolatilityOutput, Vec<RationaleItem>) {
-    let sigma_gk = dlmm_math::garman_klass_variance(
+    let sigma_gk = lb_math::garman_klass_variance(
         latest_bar.open,
         latest_bar.high,
         latest_bar.low,
@@ -86,9 +86,9 @@ pub fn evaluate(
 
     let sigma_fast = state.sigma_fast_variance.max(0.0).sqrt();
     let sigma_slow = state.sigma_slow_variance.max(0.0).sqrt();
-    let sigma_d = dlmm_math::daily_vol(state.sigma_fast_variance.max(0.0), autocorrelations);
-    let sigma_d_bps = dlmm_math::decay_window_vol_bps(sigma_fast, decay_window_secs);
-    let sigma_jump = dlmm_math::jump_share(log_returns_24h);
+    let sigma_d = lb_math::daily_vol(state.sigma_fast_variance.max(0.0), autocorrelations);
+    let sigma_d_bps = lb_math::decay_window_vol_bps(sigma_fast, decay_window_secs);
+    let sigma_jump = lb_math::jump_share(log_returns_24h);
 
     let history_days = state.history_days(now);
     let sufficient_history = history_days >= MIN_HISTORY_DAYS;
