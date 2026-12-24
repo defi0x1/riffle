@@ -1,0 +1,89 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT\n            horizon,\n            count(*) AS \"count!\",\n            count(hit) AS \"scored!\",\n            count(*) FILTER (WHERE hit) AS \"hits!\",\n            avg(hit::int)::float8 AS hit_rate,\n            avg(r_real) AS avg_r_real,\n            avg(r_predicted) AS avg_r_predicted,\n            avg(time_in_range) AS avg_time_in_range,\n            sum(pp.size_usd) AS size_usd,\n            sum(fees_real) AS fees_usd,\n            sum(fees_predicted) AS fees_predicted_usd,\n            sum(lvr_real) AS loss_usd\n        FROM outcomes o\n        JOIN paper_positions pp ON pp.id = o.position_id\n        WHERE finalized_at >= $1 AND finalized_at < $2 AND pp.accounting_version >= 2\n        GROUP BY horizon\n        ORDER BY horizon\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "horizon",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "count!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "scored!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "hits!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "hit_rate",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 5,
+        "name": "avg_r_real",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 6,
+        "name": "avg_r_predicted",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 7,
+        "name": "avg_time_in_range",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 8,
+        "name": "size_usd",
+        "type_info": "Numeric"
+      },
+      {
+        "ordinal": 9,
+        "name": "fees_usd",
+        "type_info": "Numeric"
+      },
+      {
+        "ordinal": 10,
+        "name": "fees_predicted_usd",
+        "type_info": "Numeric"
+      },
+      {
+        "ordinal": 11,
+        "name": "loss_usd",
+        "type_info": "Numeric"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "4d50543bea5d215e30525f77b6618284f2a2fd1fa5121ee9914589adc71f99f5"
+}

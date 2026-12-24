@@ -29,8 +29,8 @@ use storage::queries::{
     CashFlowRow, PoolRanking, PositionRow, PotentialPoolFilters, VolumeRanking, WalletRow,
     active_wallets_for_user, cash_flows_for_position, ingest_health, latest_active_bin_snapshot,
     latest_config, latest_position_valuation, latest_wallet_balances, muted_pool_addresses,
-    open_positions_for_wallet, pool_detail, position_by_address, potential_pools, rationale_for,
-    top_pools, volume_ranked_pools, watch_set,
+    open_positions_for_wallet, outcomes_summary, pool_detail, position_by_address, potential_pools,
+    rationale_for, top_pools, volume_ranked_pools, watch_set,
 };
 use storage::types::{Timeframe, cash_flow_kind, venue};
 use storage::write::{NewWallet, demote_pools, mute_pool, promote_pools, register_wallet};
@@ -116,6 +116,7 @@ pub async fn dispatch(
         Command::Mute { address, duration } => mute(pool, ctx.chat_id, &address, duration.into())
             .await
             .map(DispatchOutcome::text),
+        Command::Track { days } => track(pool, days).await.map(DispatchOutcome::text),
         Command::Status => status(pool).await.map(DispatchOutcome::text),
 
         Command::Wallet { pubkey, label } => wallet(pool, ctx.telegram_user_id, pubkey, label)
@@ -266,6 +267,15 @@ async fn mute(
         .wrap_err_with(|| format!("Muting {address} for chat {chat_id}"))?;
 
     Ok(render::render_mute(address, until))
+}
+
+async fn track(pool: &PgPool, days: u16) -> eyre::Result<String> {
+    let now = Utc::now();
+    let rows = outcomes_summary(pool, now - chrono::Duration::days(days.into()), now)
+        .await
+        .wrap_err_with(|| "Loading the track record")?;
+
+    Ok(render::render_track(&rows, days))
 }
 
 async fn status(pool: &PgPool) -> eyre::Result<String> {

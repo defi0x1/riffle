@@ -236,6 +236,7 @@ async fn register_commands(bot: &Bot) -> eyre::Result<()> {
         ),
         BotCommand::new("watch", "Force or release tier-1 membership for a pool"),
         BotCommand::new("mute", "Suppress signals for a pool for a duration"),
+        BotCommand::new("track", "How past picks did, wins and losses alike"),
         BotCommand::new("status", "Ingest health and tier size"),
         BotCommand::new("wallet", "Register your public key, or list your wallets"),
         BotCommand::new("balance", "Latest token balances for a registered wallet"),

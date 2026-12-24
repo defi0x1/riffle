@@ -52,6 +52,12 @@ pub enum Command {
         address: String,
         duration: humantime::Duration,
     },
+    /// How past picks actually did: paper positions, wins and losses alike.
+    Track {
+        /// Days to look back.
+        #[arg(default_value_t = 30, value_parser = clap::value_parser!(u16).range(1..=365))]
+        days: u16,
+    },
     /// Ingest lag per source, slot gaps, tier size.
     Status,
 
@@ -187,6 +193,20 @@ mod tests {
                 address: "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU".to_string()
             }
         );
+    }
+
+    #[test]
+    fn test_track_defaults_to_thirty_days_and_bounds_the_window() {
+        assert_eq!(
+            parse_command("/track").unwrap(),
+            Command::Track { days: 30 }
+        );
+        assert_eq!(
+            parse_command("/track 7").unwrap(),
+            Command::Track { days: 7 }
+        );
+        assert!(parse_command("/track 0").is_err());
+        assert!(parse_command("/track 366").is_err());
     }
 
     #[test]

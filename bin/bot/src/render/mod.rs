@@ -8,9 +8,9 @@ use chrono::{DateTime, Utc};
 use rust_decimal::Decimal;
 
 use storage::queries::{
-    IngestHealthStatus, LatestConfig, PoolDetail, PoolRanking, PoolSummary, PositionRow,
-    PositionValuationRow, RationaleItem, SignalWithRationale, VolumeRanking, WalletBalanceRow,
-    WalletRow,
+    IngestHealthStatus, LatestConfig, OutcomeSummary, PoolDetail, PoolRanking, PoolSummary,
+    PositionRow, PositionValuationRow, RationaleItem, SignalWithRationale, VolumeRanking,
+    WalletBalanceRow, WalletRow,
 };
 use storage::types::{Timeframe, quality, tier};
 use storage::write::{IndicatorRow, RegisterWalletOutcome};
@@ -352,6 +352,79 @@ pub fn render_mute(address: &str, until: DateTime<Utc>) -> String {
             code(&until.format("%Y-%m-%d %H:%M").to_string()),
         ],
     )
+}
+
+/// Below this many scored results a win rate is mostly luck, and the message says so.
+const MIN_MEANINGFUL_RESULTS: i64 = 30;
+
+fn fmt_usd(v: Decimal) -> String {
+    let sign = if v.is_sign_negative() && !v.is_zero() {
+        "-"
+    } else {
+        ""
+    };
+    format!("{sign}${:.2}", v.abs())
+}
+
+fn fmt_pct(v: Option<f64>) -> String {
+    v.map(|v| format!("{:.0}%", v * 100.0))
+        .unwrap_or_else(|| "n/a".to_string())
+}
+
+pub fn render_track(rows: &[OutcomeSummary], days: u16) -> String {
+    let mut out = format!(
+        "{}\n{}\n\n",
+        bold(&format!("Track record ({days}d)")),
+        plain("paper positions, no real funds; every finished pick counts, losers included"),
+    );
+
+    if rows.is_empty() {
+        out.push_str(&plain("no finished paper positions in this window yet."));
+        return out;
+    }
+
+    for row in rows {
+        let fees = row.fees_usd.unwrap_or_default();
+        let loss = row.loss_usd.unwrap_or_default();
+        let net = fees - loss;
+        let net_pct = row
+            .size_usd
+            .filter(|size| !size.is_zero())
+            .map(|size| format!(" ({:.2}%)", net / size * Decimal::ONE_HUNDRED))
+            .unwrap_or_default();
+        out.push_str(&fill(
+            "{}: {} of {} covered their loss ({})\n   net {}  = fees {} - loss {}\n   \
+             fees predicted {}  time in range {}\n",
+            &[
+                bold(&format!("after {}", row.horizon)),
+                code(&row.hits.to_string()),
+                code(&row.scored.to_string()),
+                code(&fmt_pct(row.hit_rate)),
+                code(&format!("{}{net_pct}", fmt_usd(net))),
+                code(&fmt_usd(fees)),
+                code(&fmt_usd(loss)),
+                code(
+                    &row.fees_predicted_usd
+                        .map(fmt_usd)
+                        .unwrap_or_else(|| "n/a".to_string()),
+                ),
+                code(&fmt_pct(row.avg_time_in_range)),
+            ],
+        ));
+        if row.scored < MIN_MEANINGFUL_RESULTS {
+            out.push_str(&format!(
+                "   {}\n",
+                plain("too few results to judge the ranking on yet")
+            ));
+        }
+        out.push('\n');
+    }
+
+    out.push_str(&plain(
+        "Loss is impermanent loss against holding. Fees are estimated from pool totals. The \
+         same position is counted at each horizon.",
+    ));
+    out
 }
 
 // config_hash is stamped on every signal at write time; latest_config surfaces the newest one
@@ -1185,6 +1258,44 @@ mod tests {
         }
     }
 
+    fn sample_outcomes() -> OutcomeSummary {
+        OutcomeSummary {
+            horizon: "24h".to_string(),
+            count: 41,
+            scored: 40,
+            hits: 14,
+            hit_rate: Some(0.35),
+            avg_r_real: Some(0.8),
+            avg_r_predicted: Some(1.9),
+            avg_time_in_range: Some(0.625),
+            size_usd: Some(Decimal::new(40_000, 0)),
+            fees_usd: Some(Decimal::new(300, 0)),
+            fees_predicted_usd: Some(Decimal::new(900, 0)),
+            loss_usd: Some(Decimal::new(500, 0)),
+        }
+    }
+
+    #[test]
+    fn test_render_track_shows_a_losing_record_as_a_loss() {
+        let out = render_track(&[sample_outcomes()], 30);
+        assert!(out.contains("`14` of `40`"), "{out}");
+        assert!(out.contains("`35%`"), "{out}");
+        assert!(out.contains("`-$200.00 (-0.50%)`"), "{out}");
+        assert!(out.contains("fees predicted `$900.00`"), "{out}");
+        assert!(!out.contains("too few"));
+    }
+
+    #[test]
+    fn test_render_track_flags_a_small_sample() {
+        let few = OutcomeSummary {
+            scored: 3,
+            hits: 3,
+            hit_rate: Some(1.0),
+            ..sample_outcomes()
+        };
+        assert!(render_track(&[few], 7).contains("too few results"));
+    }
+
     #[test]
     fn test_every_message_is_valid_telegram_markdown() {
         let summary = sample_pool_summary();
@@ -1305,6 +1416,8 @@ mod tests {
             render_watch_released("addr"),
             render_watch_exempt("addr"),
             render_mute("addr", Utc::now()),
+            render_track(&[], 30),
+            render_track(&[sample_outcomes()], 30),
             render_status(&[], 0, None),
             render_status(&[health], 3, Some(&config)),
             render_key_material_refusal(),
