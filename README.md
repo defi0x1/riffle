@@ -2,29 +2,17 @@
 
 [![ci](https://github.com/defi0x1/riffle/actions/workflows/ci.yml/badge.svg)](https://github.com/defi0x1/riffle/actions/workflows/ci.yml)
 
-**Find the Solana pools that pay you more than they cost you.**
+![riffle alerts in Telegram: a pool now qualifies, a pool is no longer worth it, a position is out of range](docs/assets/hero.svg)
 
-A high APR tells you what a pool pays. It does not tell you what you lose when the price moves
-against you. In one study of WETH/USD pools on Base,
+**That 400% APR pool might be losing you money.**
+
+APR shows what a pool pays. It hides what you lose when the price moves against you. In one study of
+WETH/USD pools on Base,
 [only about one in six liquidity providers avoided a loss](https://arxiv.org/abs/2604.22069).
 
-riffle puts both sides in one number, expected fees over expected loss. It ranks pools by that
-number, messages you on Telegram when one qualifies, and messages you again when it stops being
-worth it.
-
-```
-Now qualifies SOL/USDC
-r_org 2.41 (expected fees over expected loss)
-
-No longer worth it BONK/SOL
-r_org 0.62 (an exit condition held long enough to count)
-
-Out of range: no longer earning fees
-JUP/USDC
-active bin 1284, your range 1190 - 1260, since 2026-01-15 08:40 UTC
-```
-
-<sub>The bot's message format, shortened. Pools and numbers are made up.</sub>
+riffle puts both sides in one number: **expected fees over expected loss**. It scores Solana pools
+around the clock, messages you on Telegram when one is worth entering, and messages you again when it
+is time to leave.
 
 > **Experimental. Do not use with real funds.** There has been no external audit, and default
 > thresholds are not calibrated. See [Status](#status).
@@ -35,8 +23,8 @@ active bin 1284, your range 1190 - 1260, since 2026-01-15 08:40 UTC
 cause, after the protocol's cut. A pool with huge volume and a wild price can rank below a quiet one.
 
 **It catches pools while they are heating up.** Every pool is scored over 5 minutes, 10 minutes,
-1 hour, 4 hours and 24 hours. Strong at one hour and weak at twenty-four means it is heating up. The
-reverse means it is fading.
+1 hour, 4 hours and 24 hours. Strong at one hour but weak at twenty-four? It is
+just warming up. The reverse is fading.
 
 **It tells you when to leave.** Most tools help you get in. riffle also alerts you when a pool stops
 qualifying, and when the price leaves your range and your position stops earning.
