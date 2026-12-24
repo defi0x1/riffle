@@ -53,29 +53,31 @@ pub async fn open_paper_position(pool: &PgPool, row: &NewPaperPosition) -> eyre:
     Ok(())
 }
 
-// Idempotent on repeated calls with the same reason: closing an already-closed position again
-// leaves closed_at at its original value rather than overwriting it with a later retry's clock.
-pub async fn close_paper_position(
+// Closes every open position whose outcome at `final_horizon` is recorded: nothing is left to
+// measure, and an open position keeps its pool from being demoted or tried again. Keyed on the
+// outcome row rather than on age, so a failed finalisation is retried before the close.
+pub async fn close_finished_paper_positions(
     pool: &PgPool,
-    id: Uuid,
+    final_horizon: &str,
     closed_at: DateTime<Utc>,
-    close_reason: &str,
-) -> eyre::Result<()> {
-    sqlx::query!(
+) -> eyre::Result<u64> {
+    let result = sqlx::query!(
         r#"
-        UPDATE paper_positions
-        SET closed_at = COALESCE(closed_at, $2), close_reason = COALESCE(close_reason, $3)
-        WHERE id = $1
+        UPDATE paper_positions pp
+        SET closed_at = $2, close_reason = 'horizon'
+        WHERE pp.closed_at IS NULL
+          AND EXISTS (
+              SELECT 1 FROM outcomes o WHERE o.position_id = pp.id AND o.horizon = $1
+          )
         "#,
-        id,
+        final_horizon,
         closed_at,
-        close_reason,
     )
     .execute(pool)
     .await
-    .wrap_err_with(|| format!("Closing paper position {id}"))?;
+    .wrap_err_with(|| format!("Closing paper positions finished at {final_horizon}"))?;
 
-    Ok(())
+    Ok(result.rows_affected())
 }
 
 #[derive(Clone, Debug)]
