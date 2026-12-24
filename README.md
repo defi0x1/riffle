@@ -1,6 +1,7 @@
 # riffle
 
 [![ci](https://github.com/defi0x1/riffle/actions/workflows/ci.yml/badge.svg)](https://github.com/defi0x1/riffle/actions/workflows/ci.yml)
+![status: in development](https://img.shields.io/badge/status-in%20development-orange)
 
 ![riffle alerts in Telegram: a pool now qualifies, a pool is no longer worth it, a position is out of range](docs/assets/hero.svg)
 
@@ -14,8 +15,9 @@ riffle puts both sides in one number: **expected fees over expected loss**. It s
 around the clock, messages you on Telegram when one is worth entering, and messages you again when it
 is time to leave.
 
-> **Experimental. Do not use with real funds.** There has been no external audit, and default
-> thresholds are not calibrated. Alerts and `/track` are landing next. See [Status](#status).
+> **In active development. Not officially launched.** riffle is an experiment, and things will change
+> or break. Do not use it with real funds: there has been no external audit, and default thresholds are
+> not calibrated. Alerts and `/track` are landing next. See [Status](#status).
 
 ## Why riffle
 
@@ -73,6 +75,8 @@ has never measured, so a new one is not hidden by a bad first estimate.
 It is written in Rust on TimescaleDB, and reads Solana over plain RPC or a Geyser stream.
 
 ## Status
+
+riffle is experimental and still being built. There has been no official launch.
 
 | Area | State |
 |---|---|
