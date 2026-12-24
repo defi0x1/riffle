@@ -23,7 +23,7 @@ use storage::write::{
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
-use super::{bin_count, estimated_fee_share, is_hit, is_in_range};
+use super::{bin_count, entry_range, estimated_fee_share, impermanent_loss, is_hit, is_in_range};
 use crate::config::PipelineDefaultsConfig;
 use crate::signals::{SignalKind, classify};
 
@@ -187,14 +187,11 @@ impl PaperPositionWorker {
             return Ok(());
         };
 
-        let horizon_days = if regime == Regime::V2 { 0.5 } else { 1.0 };
-        let w_half = lb_math::range_half_width(sigma_d, horizon_days);
-        let bin_step_fraction = detail.pool.bin_step as f64 / 10_000.0;
-        if bin_step_fraction <= 0.0 {
+        let Some((lower_bin, upper_bin)) =
+            entry_range(active_bin, sigma_d, regime, detail.pool.bin_step)
+        else {
             return Ok(());
-        }
-        let n_bins = lb_math::bin_count_for_half_width(w_half, bin_step_fraction) as i32;
-        let (lower_bin, upper_bin) = (active_bin - n_bins, active_bin + n_bins);
+        };
         let size_per_bin = v_star / bin_count(lower_bin, upper_bin) as f64;
 
         let position = NewPaperPosition {
@@ -283,13 +280,13 @@ impl PaperPositionWorker {
 
         let entry_price = position.entry_price.unwrap_or(price);
         let size_usd = position.size_usd.and_then(|d| d.to_f64()).unwrap_or(0.0);
-        let width = bin_count(lower, upper) as f64 * (position.bin_step as f64 / 10_000.0);
-        let il_usd = if entry_price > 0.0 && width > 0.0 {
-            let delta = (price - entry_price) / entry_price;
-            lb_math::il_spot(size_usd, delta, width)
-        } else {
-            0.0
-        };
+        let il_usd = impermanent_loss(
+            size_usd,
+            entry_price,
+            price,
+            (lower, upper),
+            position.bin_step,
+        );
 
         let cumulative_fees: f64 =
             position_marks_since(&self.pool, position.id, position.opened_at)
