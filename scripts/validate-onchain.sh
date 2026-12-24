@@ -7,7 +7,7 @@
 # Default mode: dumps the real program from mainnet, boots a throwaway local validator with it
 # loaded plus a handful of real mainnet accounts cloned in, points the gated test at it, and
 # tears the validator down again afterwards regardless of outcome. This is the strongest form
-# of the check this task asks for -- it can fully fund a payer and send real transactions, not
+# of the check -- it can fully fund a payer and send real transactions, not
 # only simulate them.
 #
 # `--rpc-url <URL>` mode: skips the local validator entirely and runs the same test straight

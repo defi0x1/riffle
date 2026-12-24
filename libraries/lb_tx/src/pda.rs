@@ -41,8 +41,7 @@ pub fn event_authority() -> Pubkey {
 }
 
 // Copied from libraries/source/src/bin_array.rs (which keeps it pub(crate)) rather than
-// depending on that crate for one function -- see the report on this task for the note to
-// unify the two copies later.
+// depending on that crate for one function.
 pub fn bin_array(lb_pair: &Pubkey, index: i64) -> Pubkey {
     Pubkey::find_program_address(
         &[lb_decode::BIN_ARRAY, lb_pair.as_ref(), &index.to_le_bytes()],

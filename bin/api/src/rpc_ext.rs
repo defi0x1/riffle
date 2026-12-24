@@ -2,7 +2,7 @@
 //! position state are read live via RPC (decoded with `lb_decode`) rather than from Postgres:
 //! the storage layer's own pool/position rows can lag the chain by a poll interval, and a
 //! transaction built from a stale bin range or a stale active bin is exactly the kind of mistake
-//! item 3 (simulate before returning) exists to catch early -- reading live in the first place
+//! simulating before returning exists to catch early -- reading live in the first place
 //! avoids manufacturing that mistake at all. Postgres is still the source of truth for whether a
 //! pool is *known and risk-screened* (see `risk.rs`); RPC is the source of truth for its current
 //! shape.
@@ -148,7 +148,7 @@ pub struct BuiltTx {
 /// `VersionedTransaction` with `payer` as fee payer and no address lookup tables -- the miniapp's
 /// own verifier refuses any transaction that uses one (see its README), so this service never
 /// builds one. Every signature slot is a zeroed placeholder: nothing here ever holds, needs, or
-/// could hold a private key. Then simulates it (item 3: catch a failure here, not after the user
+/// could hold a private key. Then simulates it (to catch a failure here, not after the user
 /// has approved it) and estimates its network fee via a live `getFeeForMessage` call plus the
 /// configured priority fee, which this service knows exactly since it set it.
 pub async fn assemble_and_simulate(

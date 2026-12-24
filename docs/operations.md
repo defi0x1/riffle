@@ -42,7 +42,7 @@ useful rather than confusing:
 2. **`scorer`** next. Its four workers (rollup, indicators, signals, paper positions) all read
    tables `indexer` writes. Starting it before `indexer` has written anything is harmless -- every
    query returns empty and every tick logs nothing useful -- but there is nothing to see.
-3. **`bot`** last. It is read-only and has no dependency on the other two beyond wanting something
+3. **`bot`** last. It has no dependency on the other two beyond wanting something
    in the database to render; starting it first just means `/top` and friends return an empty
    table until data exists.
 

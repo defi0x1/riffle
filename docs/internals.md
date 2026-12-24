@@ -1,6 +1,6 @@
 # Internals
 
-`docs/architecture.md` covers how the four binaries and the schema fit together. This document
+`docs/architecture.md` covers how the binaries and the schema fit together. This document
 goes one level deeper: the worker-level logic inside each binary, and the library code those
 workers call. It assumes the reader has read the architecture document first and does not repeat
 what that document already establishes -- the two-tier pool model, the rollup chain shape, the
@@ -388,8 +388,8 @@ One trait, `Source` (`libraries/source/src/lib.rs`), two implementations. `Capab
 backend, whether timing-based evidence (`push_latency`) and a buy/sell split
 (`buy_sell_split`) are actually available rather than silently defaulting to zero -- the comment on
 the struct is explicit that this is not decoration: an alert has to be able to say which estimators
-fed it. `GeyserSource` reports all four fields `true`; `RpcSource` reports `swap_level_events: false`
-and `own_flow_metrics: false` (it defers to the datapi client instead).
+fed it. `GeyserSource` reports every field `true` except `own_flow_metrics`; `RpcSource` also reports
+`swap_level_events: false`. Both take flow metrics from the datapi client.
 
 ### Geyser backend
 

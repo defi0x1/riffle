@@ -51,7 +51,7 @@ struct BaseMint<'a> {
 
 /// Risk-gate inputs for the non-quote side of the pair. Several checks this gate wants
 /// (RugCheck's insider/bundle flag, Jupiter route depth, the wash-trading signer scan) need
-/// data sources this pass does not read; they are marked `unavailable` rather than guessed
+/// data sources that are not wired in; they are marked `unavailable` rather than guessed
 /// pass or fail, which is exactly what the gate's own `Option` fields are for.
 pub fn risk_gate_inputs(pool: &PoolForScoring, now: DateTime<Utc>) -> RiskGateInputs {
     let x_is_quote = quote_asset_of(&pool.token_x).is_some();
@@ -102,14 +102,14 @@ pub fn risk_gate_inputs(pool: &PoolForScoring, now: DateTime<Utc>) -> RiskGateIn
         insider_bundle_flagged: None,
         other_venue_depth_ratio: None,
         cex_listed: false,
-        // fee_param_updates is never read in this pass, so "days since last change" has no
+        // fee_param_updates is not read here, so "days since last change" has no
         // measurement to report -- `None` renders this unavailable rather than asserting
         // stability nothing here checked.
         days_since_last_fee_param_change: None,
         pool_status_enabled: pool.status == 0,
         activation_passed: true,
         quote_asset: quote_asset_of(quote_mint).unwrap_or(QuoteAsset::Other),
-        // The wash-trading signer scan and round-trip ratio are not computed in this pass
+        // The wash-trading signer scan and round-trip ratio are not computed yet
         // -- `None` renders both unavailable rather than reporting the clean value a real
         // computation has never produced.
         signer_top_n_share_of_24h_volume: None,

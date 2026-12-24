@@ -14,7 +14,7 @@ fn dec_to_f64(d: Option<Decimal>) -> Option<f64> {
     d.and_then(|v| v.to_f64())
 }
 
-// reserve_x_close/reserve_y_close and lp_count_delta are not populated by this pass: the
+// reserve_x_close/reserve_y_close and lp_count_delta are not populated: the
 // aggregates this worker reads do not carry reserves or per-owner LP counts, and both are
 // display-only columns nothing downstream in the pipeline reads. Left null rather than
 // approximated.

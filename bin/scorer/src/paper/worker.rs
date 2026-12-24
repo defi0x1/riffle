@@ -27,10 +27,8 @@ use super::{estimated_fee_share, is_in_range};
 use crate::config::PipelineDefaultsConfig;
 use crate::signals::{SignalKind, classify};
 
-/// Horizons this pass finalises outcomes at. `04`'s S regime uses a 14-day horizon instead
-/// of 72h; that variant is not implemented here -- every position gets the same two
-/// horizons regardless of regime, a scoping simplification worth revisiting once the
-/// evidence base has enough volume to care about the difference.
+/// Horizons outcomes are finalised at. Every position gets the same two regardless of regime,
+/// though a stable pair would be better judged over a longer one.
 const OUTCOME_HORIZONS: &[(&str, i64)] = &[("24h", 24), ("72h", 72)];
 
 /// Opens a paper position when a pool crosses the same attractiveness threshold a POTENTIAL

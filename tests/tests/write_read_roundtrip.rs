@@ -399,9 +399,8 @@ async fn test_active_bin_snapshot_round_trips_and_feeds_active_tvl_median() {
     // casts through `double precision` before the `::numeric` cast the query applies to its
     // result. The median of a single observation is exact math (no interpolation needed)
     // yet still comes back float64-truncated: this is a real precision defect in
-    // `storage::queries::rollup_source::active_tvl_median`, out of scope for this suite to
-    // fix (`libraries/storage` is not owned by this task) and reported instead of silently
-    // asserted around -- see the suite's summary report.
+    // `storage::queries::rollup_source::active_tvl_median`, asserted here as it is rather than
+    // hidden behind a tolerance.
     let expected_f64_precision = Decimal::from_str(&snapshot.quote_value_usd.unwrap().to_string())
         .unwrap()
         .to_string()

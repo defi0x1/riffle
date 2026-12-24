@@ -2,21 +2,20 @@
 
 ## Scope
 
-In scope: the code in this repository -- `indexer`, `scorer`, `bot`, `crawler`, the shared
-libraries, migrations, and CI/deployment config. Anything that could lead to a wrong number
-being shown, a read-only guarantee being broken, a secret being logged or leaked, or -- once
-the wallet/custody work lands -- an unsigned transaction being built incorrectly or a key
-being handled where the design says it never should be.
+In scope: the code in this repository -- `indexer`, `scorer`, `bot`, `api`, `crawler`, the
+Mini App, the shared libraries, migrations, and CI/deployment config. Anything that could lead to a wrong number
+being shown, a secret being logged or leaked, an unsigned transaction being built
+incorrectly, or a key being handled where the design says it never should be.
 
 Out of scope: Telegram's own platform and client apps, third-party RPC/Geyser providers,
 vulnerabilities in a dependency that are already tracked upstream (file those with the
 dependency; `deny.toml` is how this repo tracks which ones affect it and why), and anything
 requiring physical access to a deployed host.
 
-As of this writing the running system holds no private keys and moves no funds -- see the
-README. A report against a build that adds device-held wallet custody and real transaction
-signing is very much in scope, and the most valuable kind: the trust boundary between what
-the backend builds and what the device signs is the part of this project most worth breaking.
+The backend holds no private keys. The Mini App does, encrypted on the user's device, and it
+signs real transactions. The trust boundary between what the backend builds and what the
+device signs is the part of this project most worth breaking. The project is experimental
+and unaudited; see the README before using it with funds.
 
 ## Reporting
 

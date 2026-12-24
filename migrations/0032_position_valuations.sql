@@ -1,6 +1,6 @@
 -- Real-position analogue of position_marks (0019): marked on the same kind of cadence, for the
 -- same reason -- "what is this worth right now" needs a standing time series, not just a value
--- computed on demand, because the counterfactual profit needs (item 3: what the deposited
+-- computed on demand, because the counterfactual profit needs (what the deposited
 -- tokens would be worth if simply held) has to be reproducible from a specific point in time,
 -- not only from today's price. Genuinely append-only and is itself evidence a profit number is
 -- recomputed from, so it is a hypertable with the same "keep forever, compress once cold"
@@ -38,7 +38,7 @@ CREATE TABLE position_valuations (
     fees_x_uncollected        NUMERIC(38,18),
     fees_y_uncollected        NUMERIC(38,18),
     value_usd             NUMERIC(38,18),
-    -- The counterfactual this position is judged against (item 3): the tokens deposited so far
+    -- The counterfactual this position is judged against: the tokens deposited so far
     -- (position_cash_flows, kind = deposit), valued at this mark's own prices instead of the
     -- position's current composition. Stored per mark rather than only computed at read time so
     -- a profit-vs-holding number from months ago stays reproducible even once the live price

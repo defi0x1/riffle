@@ -23,7 +23,7 @@ pub enum ApiError {
     Conflict { message: String, code: &'static str },
     #[error("{0}")]
     BadRequest(String),
-    /// A refusal to build something the request asked for, per the task's own list: an unknown
+    /// A refusal to build something the request asked for: an unknown
     /// pool, a pool failing the risk gate, an amount beyond the configured cap, a wallet not
     /// registered to the caller. `code` is the stable identifier the Mini App can render
     /// specific copy for.

@@ -1,4 +1,4 @@
-//! Relays an already-signed transaction (item 4): submits it, records the signature against its
+//! Relays an already-signed transaction: submits it, records the signature against its
 //! transaction_intent, and polls to confirmation. The unique constraints on
 //! `transaction_intents` (wallet_address, idempotency_key) and (signature) already make a
 //! replayed submission impossible at the database level -- `mark_intent_submitted` and
@@ -242,7 +242,7 @@ fn decimal_from_raw(raw: Option<u64>, decimals: Option<u8>) -> Option<Decimal> {
 /// claim_fee_amounts}`). `None` on any failure along the way -- an RPC fetch that errors or
 /// returns nothing, or a transaction with no decodable event for this position -- each logged
 /// with its own reason here, since the caller's only recourse either way is to leave the amount
-/// null rather than invent one (item 5: a wrong number in a profit ledger is worse than a
+/// null rather than invent one (a wrong number in a profit ledger is worse than a
 /// missing one, because nobody can tell it is wrong).
 async fn recover_event_amounts(
     state: &AppState,
@@ -305,7 +305,7 @@ fn requested_position(params: &IntentParams) -> Option<Pubkey> {
 /// falls back to the originally requested amounts if that recovery fails (a strategy deposit's
 /// request is a real, if possibly imprecise, number -- unlike remove/claim, which have no
 /// analogous fallback and simply leave their amounts null), and `remove`/`claim` leave their
-/// amounts null on a failed recovery, exactly as before this pass, rather than guess.
+/// amounts null on a failed recovery, rather than guess.
 async fn confirm_intent(
     state: &AppState,
     intent: &storage::write::TransactionIntentRow,
@@ -635,11 +635,11 @@ mod tests {
 
     // Exercises `confirm_intent`'s `remove` path end to end against a real database, but with
     // `state.rpc` pointed nowhere reachable (`test_state`'s deliberate choice) -- so event
-    // recovery is guaranteed to fail, exactly like a real RPC outage would. Proves two things
-    // this task cares about at once: the amount columns stay null rather than guessed (item 5),
+    // recovery is guaranteed to fail, exactly like a real RPC outage would. Proves two
+    // things at once: the amount columns stay null rather than guessed,
     // and calling `confirm_intent` twice for the same intent -- the same thing a retried
     // `getSignatureStatuses` poll racing itself would do -- never produces a second cash-flow
-    // row (item 4), relying entirely on `confirm_transaction_intent`'s own idempotency rather
+    // row, relying entirely on `confirm_transaction_intent`'s own idempotency rather
     // than any check-then-act guard added here.
     #[tokio::test]
     async fn test_confirm_intent_remove_is_idempotent_and_leaves_amounts_null_on_unreachable_rpc() {

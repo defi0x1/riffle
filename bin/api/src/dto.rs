@@ -33,8 +33,8 @@ pub struct BalancesResponse {
 }
 
 // `Closed` is part of the contract's `PositionStatus` union (`miniapp/src/api/types.ts`) but
-// unused by this pass: `routes::positions` only ever serves open positions, since the storage
-// layer exposes no "recently closed positions for wallet" query -- see the report on this task.
+// unused: `routes::positions` only ever serves open positions, since the storage layer exposes
+// no "recently closed positions for wallet" query.
 #[derive(Debug, Clone, Copy, Serialize)]
 #[serde(rename_all = "lowercase")]
 #[allow(dead_code)]
@@ -279,7 +279,7 @@ pub struct IntentParams {
     pub response: BuildTxResponse,
 }
 
-/// Not part of the miniapp's documented contract (see the report on this task for why) --
+/// Not part of the miniapp's documented contract --
 /// derived strictly from `position_cash_flows` and `position_valuations`, the definition the
 /// storage layer's own migration comments already establish, never a second one computed here.
 #[derive(Debug, Clone, Serialize)]

@@ -17,7 +17,7 @@ pub struct CashFlowRow {
 }
 
 // The full cost-basis ledger for one position, oldest first -- everything a profit-and-hold
-// calculation is derived from (item 3). Deliberately returns every input row rather than a
+// calculation is derived from. Deliberately returns every input row rather than a
 // pre-summed total, so the caller can recompute in USD or in native token terms and so the
 // number stays auditable back to the confirmed transaction that produced each row.
 pub async fn cash_flows_for_position(
