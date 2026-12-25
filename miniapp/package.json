@@ -14,7 +14,7 @@
   "dependencies": {
     "@noble/hashes": "1.5.0",
     "@scure/bip39": "1.4.0",
-    "@solana/web3.js": "1.98.4",
+    "@solana/web3.js": "3.2.1",
     "bs58": "6.0.0",
     "libsodium-wrappers-sumo": "0.8.4",
     "react": "18.3.1",
