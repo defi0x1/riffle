@@ -520,7 +520,7 @@ time, unconditionally -- there is no early return on the first failure. The reas
 function's own doc comment: this is what lets `/why` explain a rejection in full, listing every check
 that failed and against what threshold, rather than only the first one encountered. `RiskGateInputs`
 uses `Option<T>` for signals that need a paid data source or a scan this pipeline does not currently
-perform (`top10_holder_share`, `insider_bundle_flagged`, `other_venue_depth_ratio`); when one of
+perform (`insider_bundle_flagged`, `other_venue_depth_ratio`); when one of
 these is `None`, the corresponding check calls `rationale::unavailable` rather than either failing or
 silently passing on fabricated data. `rationale::unavailable` sets `observed = f64::NAN` and
 `passed = true` -- the `NaN` is the typed marker that the check was skipped, not evaluated and found

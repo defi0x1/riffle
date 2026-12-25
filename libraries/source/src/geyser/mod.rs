@@ -10,8 +10,8 @@ use futures::stream::BoxStream;
 use solana_sdk::pubkey::Pubkey;
 
 use crate::{
-    Capabilities, ChainEvent, EventFilter, FlowMetrics, GeyserConfig, MintInfo, PoolMeta,
-    RpcConfig, Source, StateUpdate, WatchSet, rpc::RpcSource,
+    Capabilities, ChainEvent, EventFilter, FlowMetrics, GeyserConfig, HolderShares, MintInfo,
+    PoolMeta, RpcConfig, Source, StateUpdate, WatchSet, rpc::RpcSource,
 };
 
 pub struct GeyserSource {
@@ -53,6 +53,10 @@ impl Source for GeyserSource {
 
     async fn mint_accounts(&self, mints: &[Pubkey]) -> eyre::Result<Vec<MintInfo>> {
         self.rpc.mint_accounts(mints).await
+    }
+
+    async fn holder_shares(&self, mint: Pubkey) -> eyre::Result<HolderShares> {
+        self.rpc.holder_shares(mint).await
     }
 
     fn capabilities(&self) -> Capabilities {

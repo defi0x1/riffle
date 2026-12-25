@@ -76,6 +76,35 @@ pub async fn upsert_token<'e, E: PgExecutor<'e>>(executor: E, row: &NewToken) ->
     Ok(())
 }
 
+/// Records a holder lookup as `(top1, top10)`. A failed one (`None`) keeps the last known
+/// shares and only moves the clock, so one mint that always fails cannot hold up the rest.
+pub async fn record_holder_check(
+    pool: &PgPool,
+    mint: &str,
+    shares: Option<(f64, f64)>,
+    at: DateTime<Utc>,
+) -> eyre::Result<()> {
+    let (top1, top10) = shares.unzip();
+    sqlx::query!(
+        r#"
+        UPDATE tokens
+        SET top1_share = coalesce($2, top1_share),
+            top10_share = coalesce($3, top10_share),
+            holders_checked_at = $4
+        WHERE mint = $1
+        "#,
+        mint,
+        top1,
+        top10,
+        at,
+    )
+    .execute(pool)
+    .await
+    .wrap_err_with(|| format!("Recording the holder check of {mint}"))?;
+
+    Ok(())
+}
+
 /// What a mint account itself says. Writing this row is what marks the mint as checked.
 #[derive(Clone, Debug)]
 pub struct NewMint {

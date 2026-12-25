@@ -1,4 +1,4 @@
-.PHONY: lint test build up down migrate fmt provenance validate-onchain
+.PHONY: lint test build up down migrate fmt validate-onchain
 
 lint:
 	@cargo clippy --workspace --all-targets -- -D warnings
@@ -21,9 +21,6 @@ migrate:
 
 fmt:
 	@cargo fmt
-
-provenance:
-	@./scripts/provenance-check.sh
 
 # Validates lb_tx's instruction builders against the real, deployed bin AMM program -- not part
 # of `make test` because it needs a local validator or network access. See docs/validation.md.

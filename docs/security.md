@@ -102,17 +102,18 @@ Three boundaries matter, and they are not symmetric:
 
 | Check | Job | Enforces | Does not catch |
 |---|---|---|---|
-| `scripts/keyless-guard.sh` | `keyless-guard` | Backend Rust source and manifests never reference a signing-capable type (`Keypair`, `Signer`, `SigningKey`, `SecretKey`) or key-material vocabulary (mnemonic, BIP39/BIP32/SLIP-10, passphrase, seed phrase, private/secret key naming) | Logic bugs that leak a *public* key or other non-secret data; anything client-side, since it only scans this repository |
-| `scripts/provenance-check.sh` | `provenance` | Internal-only identifiers and references to the private planning repository never land in tracked source | Secrets -- it is a naming-leak guard, not a credential scanner |
-| gitleaks (`.gitleaks.toml`) | `secrets` | Committed credentials, in the current tree and full commit history, against a real ruleset (not just this project's own vocabulary) | A secret introduced and never committed; a secret shaped unlike anything the ruleset or this project's allowlist anticipates |
-| cargo-deny (`deny.toml`) | `dependencies` | Every dependency against RUSTSEC advisories (fails the build), license policy (warns), and known-bad/duplicate sources | A vulnerability that has not yet been reported upstream; a malicious *new* dependency someone adds and also adds a matching `deny.toml` exception for in the same change -- exceptions still want a second reviewer to read them, not just exist |
+| `scripts/keyless-guard.sh` | `guards` | Backend Rust source and manifests never reference a signing-capable type (`Keypair`, `Signer`, `SigningKey`, `SecretKey`) or key-material vocabulary (mnemonic, BIP39/BIP32/SLIP-10, passphrase, seed phrase, private/secret key naming) | Logic bugs that leak a *public* key or other non-secret data; anything client-side, since it only scans this repository |
+| gitleaks (`.gitleaks.toml`) | `guards` | Committed credentials, in the current tree and full commit history, against a real ruleset (not just this project's own vocabulary) | A secret introduced and never committed; a secret shaped unlike anything the ruleset or this project's allowlist anticipates |
+| cargo-deny (`deny.toml`) | `rust` in `dependencies.yml` | Every dependency against RUSTSEC advisories (fails the build), license policy (warns), and known-bad/duplicate sources | A vulnerability that has not yet been reported upstream; a malicious *new* dependency someone adds and also adds a matching `deny.toml` exception for in the same change -- exceptions still want a second reviewer to read them, not just exist |
 | `clippy -D warnings`, `test`, `integration` | `clippy`, `test`, `integration` | Compiles, lints clean, and the existing test suite (unit + a real Postgres) still passes | Anything the test suite does not exercise -- these are correctness gates, not security gates, though a broken build is its own kind of risk |
-| `npm run typecheck`, `npm test`, `npm audit` | `miniapp` | The Mini App's own type safety, test suite, and dependency advisories, at the same `--audit-level=high` bar `deny.toml` applies on the Rust side | The two things that actually matter most for this design: whether the served bundle matches this reviewed source, and who can change what gets served. Checklist items below, not a CI job -- there is no automated way to verify a deployment target from inside the repository being deployed |
+| `npm run typecheck`, `npm test`, `npm audit` | `miniapp` in `miniapp.yml`; the audit in `dependencies.yml` | The Mini App's own type safety, test suite, and dependency advisories, at the same `--audit-level=high` bar `deny.toml` applies on the Rust side | The two things that actually matter most for this design: whether the served bundle matches this reviewed source, and who can change what gets served. Checklist items below, not a CI job -- there is no automated way to verify a deployment target from inside the repository being deployed |
 
-Each of these is a gate a pull request cannot get past silently, but `keyless-guard`,
-`provenance`, `dependencies`, `clippy`, `test`, and `integration` are all Rust-source checks --
-they do not read a line of `miniapp/`. Only `secrets` and `miniapp` reach it, and neither one
-can confirm that the code reviewed here is the code actually served to a user's browser on
+The keyless guard and the secret scan run on every change. The Rust and Mini App checks run when
+their own code changes. The dependency checks run weekly and when a dependency changes, so a new
+advisory can take up to a week to show; run them by hand before a release.
+
+The keyless guard, cargo-deny, `clippy`, `test` and `integration` do not read a line of `miniapp/`.
+Only the secret scan, the `miniapp` job and the npm audit reach it, and none of them can confirm that the code reviewed here is the code actually served to a user's browser on
 launch, or who besides CI can change that. That gap is not an oversight; a repository cannot
 verify its own deployment from inside itself. It is exactly the part of the design that matters
 most once real funds are involved, and it is why the checklist below treats it as the
@@ -154,8 +155,7 @@ item is something to run or check, with an expected result, not a box to tick fr
 
 **This repository:**
 
-1. Run `sh scripts/keyless-guard.sh` and `sh scripts/provenance-check.sh` from a clean
-   checkout. Expect both to exit `0`.
+1. Run `sh scripts/keyless-guard.sh` from a clean checkout. Expect it to exit `0`.
 2. Run `gitleaks detect --source . --config .gitleaks.toml -v`. Expect `no leaks found`. If it
    finds something, treat the credential as burned and rotate it even if the finding looks old
    -- history scanning exists because a removed secret is still a leaked one.

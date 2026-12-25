@@ -66,7 +66,8 @@ pub struct RiskGateInputs {
     pub token2022_has_permanent_delegate: Option<bool>,
     pub token2022_has_transfer_hook: Option<bool>,
     pub token2022_transfer_fee_bps: Option<u16>,
-    /// Not available for free -- needs a holder scan or a paid provider.
+    /// Largest wallets' share of supply, program-owned accounts left out. `None` until a lookup
+    /// succeeds.
     pub top10_holder_share: Option<f64>,
     pub top1_holder_share: Option<f64>,
     /// Not available for free -- RugCheck's insider/bundle danger tier.

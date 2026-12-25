@@ -35,6 +35,37 @@ pub async fn mints_to_refresh(
     .wrap_err_with(|| "Selecting mints to refresh")
 }
 
+/// Mints of watched pools whose largest holders were never looked up, or not since
+/// `stale_before`. `skip` leaves out quote tokens, whose holders the risk gate never judges.
+pub async fn holders_to_refresh(
+    pool: &PgPool,
+    stale_before: DateTime<Utc>,
+    skip: &[String],
+    limit: i64,
+) -> eyre::Result<Vec<String>> {
+    sqlx::query_scalar!(
+        r#"
+        SELECT t.mint
+        FROM tokens t
+        WHERE (t.holders_checked_at IS NULL OR t.holders_checked_at < $1)
+          AND t.mint <> ALL($2)
+          AND EXISTS (
+              SELECT 1 FROM pools p
+              WHERE p.tier = $3 AND (p.token_x = t.mint OR p.token_y = t.mint)
+          )
+        ORDER BY t.holders_checked_at ASC NULLS FIRST
+        LIMIT $4
+        "#,
+        stale_before,
+        skip,
+        tier::WATCHED,
+        limit,
+    )
+    .fetch_all(pool)
+    .await
+    .wrap_err_with(|| "Selecting mints whose holders to refresh")
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct PairPrice {
     pub x_decimals: i16,
