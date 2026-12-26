@@ -122,7 +122,7 @@ safe_ranked = same query widened by + demotion_margin        (hysteresis band)
 unmeasured = pools with no indicator row yet at all
 
 promote = ranked ∪ (first exploration_n of unmeasured not already in ranked)
-demote  = watched \ (safe_ranked ∪ unmeasured ∪ pools with an open paper position)
+demote  = watched \ (safe_ranked ∪ unmeasured ∪ pools with an open position)
 ```
 
 Three protections against a bad prior or a noisy cutoff:
@@ -133,7 +133,7 @@ Three protections against a bad prior or a noisy cutoff:
 - **Demotion margin** (default 20 slots) is a hysteresis band: a watched pool has to fall well below
   the cutoff, not just past it, before it is dropped -- without this a pool sitting near the
   boundary flaps in and out of the watch set every sweep.
-- A pool that was promoted this tick and has no indicator row yet, or one with an open paper
+- A pool that was promoted this tick and has no indicator row yet, or one with an open
   position, is protected from demotion on the same sweep that promoted it.
 
 The database records which kind of evidence produced every row (`quality` = `'A'` or `'B'` on

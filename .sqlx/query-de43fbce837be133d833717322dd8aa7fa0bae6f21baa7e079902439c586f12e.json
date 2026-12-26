@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO sent_alerts (chat_id, alert_key)\n        SELECT $1, key FROM UNNEST($2::text[]) AS key\n        ON CONFLICT DO NOTHING\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "de43fbce837be133d833717322dd8aa7fa0bae6f21baa7e079902439c586f12e"
+}

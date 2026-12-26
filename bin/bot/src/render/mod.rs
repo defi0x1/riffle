@@ -9,8 +9,8 @@ use rust_decimal::Decimal;
 
 use storage::queries::{
     IngestHealthStatus, LatestConfig, OutcomeSummary, PoolDetail, PoolRanking, PoolSummary,
-    PositionRow, PositionValuationRow, RationaleItem, SignalWithRationale, VolumeRanking,
-    WalletBalanceRow, WalletRow,
+    PositionRange, PositionRow, PositionValuationRow, RationaleItem, SignalAlert,
+    SignalWithRationale, VolumeRanking, WalletBalanceRow, WalletRow,
 };
 use storage::types::{Timeframe, quality, tier};
 use storage::write::{IndicatorRow, RegisterWalletOutcome};
@@ -338,8 +338,8 @@ pub fn render_watch_released(address: &str) -> String {
 
 pub fn render_watch_exempt(address: &str) -> String {
     fill(
-        "{} has an open paper position and stays watched until it closes -- releasing it now \
-         would corrupt the measurement in progress.",
+        "{} has an open position, paper or real, and stays watched until it closes -- \
+         releasing it now would stop its price updates.",
         &[code(address)],
     )
 }
@@ -352,6 +352,56 @@ pub fn render_mute(address: &str, until: DateTime<Utc>) -> String {
             code(&until.format("%Y-%m-%d %H:%M").to_string()),
         ],
     )
+}
+
+pub fn render_signal_alerts(alerts: &[SignalAlert]) -> String {
+    let mut out = String::new();
+    for alert in alerts {
+        let (title, note) = if alert.kind == "POTENTIAL" {
+            ("Now qualifies", "expected fees over expected loss")
+        } else {
+            (
+                "No longer worth it",
+                "an exit condition held long enough to count",
+            )
+        };
+        out.push_str(&fill(
+            "{} {}\nr_org {} {}\n{}\n\n",
+            &[
+                bold(title),
+                pair(&alert.token_x, &alert.token_y),
+                code(&fmt_f64(alert.r_org, 2)),
+                plain(&format!("({note})")),
+                code(&alert.pool_address),
+            ],
+        ));
+    }
+    out.push_str(&plain(
+        "/why <address> for the full reasoning, /mute <address> 24h to silence a pool, /track for \
+         how past picks did.",
+    ));
+    out
+}
+
+pub fn render_range_alerts(positions: &[PositionRange]) -> String {
+    let mut out = format!("{}\n\n", bold("Out of range: no longer earning fees"));
+    for p in positions {
+        out.push_str(&fill(
+            "{}\n{}\nactive bin {}, your range {}, since {} UTC\n\n",
+            &[
+                pair(&p.token_x, &p.token_y),
+                code(&p.position_address),
+                code(&p.active_bin.to_string()),
+                code(&format!("{} - {}", p.lower_bin, p.upper_bin)),
+                code(&p.since.format("%Y-%m-%d %H:%M").to_string()),
+            ],
+        ));
+    }
+    out.push_str(&plain(
+        "/close <position> proposes closing it; you review and sign in the Mini App. You will not \
+         be told again unless it returns to range and leaves once more.",
+    ));
+    out
 }
 
 /// Below this many scored results a win rate is mostly luck, and the message says so.
@@ -959,7 +1009,7 @@ mod tests {
     #[test]
     fn test_render_watch_exempt_mentions_open_position() {
         let out = render_watch_exempt("addr1");
-        assert!(out.contains("open paper position"));
+        assert!(out.contains("open position"));
     }
 
     #[test]
@@ -1258,6 +1308,25 @@ mod tests {
         }
     }
 
+    fn sample_alert(kind: &str, r_org: Option<f64>) -> SignalAlert {
+        SignalAlert {
+            key: "k".to_string(),
+            pool_address: "pool_addr_1".to_string(),
+            token_x: "SOL".to_string(),
+            token_y: "USDC".to_string(),
+            kind: kind.to_string(),
+            r_org,
+        }
+    }
+
+    #[test]
+    fn test_signal_alerts_tell_a_new_pick_from_a_fading_one() {
+        assert!(render_signal_alerts(&[sample_alert("POTENTIAL", None)]).contains("Now qualifies"));
+        assert!(
+            render_signal_alerts(&[sample_alert("DEGRADING", None)]).contains("No longer worth it")
+        );
+    }
+
     fn sample_outcomes() -> OutcomeSummary {
         OutcomeSummary {
             horizon: "24h".to_string(),
@@ -1416,6 +1485,22 @@ mod tests {
             render_watch_released("addr"),
             render_watch_exempt("addr"),
             render_mute("addr", Utc::now()),
+            render_signal_alerts(&[
+                sample_alert("POTENTIAL", Some(1.8)),
+                sample_alert("DEGRADING", None),
+            ]),
+            render_range_alerts(&[PositionRange {
+                position_address: "position_addr_1".to_string(),
+                pool_address: "pool_addr_1".to_string(),
+                token_x: "SOL".to_string(),
+                token_y: "USDC".to_string(),
+                lower_bin: -10,
+                upper_bin: 10,
+                active_bin: -14,
+                in_range: false,
+                since: Utc::now(),
+                alerted: false,
+            }]),
             render_track(&[], 30),
             render_track(&[sample_outcomes()], 30),
             render_status(&[], 0, None),

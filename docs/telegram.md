@@ -88,6 +88,7 @@ these under `--help`, it does not add a flag prefix):
 | `--max-rows` | `MAX_ROWS` | `10` | no |
 | `--miniapp-base-url` | `MINIAPP_BASE_URL` | none | yes |
 | `--max-add-value-usd` | `MAX_ADD_VALUE_USD` | `5000` | no |
+| `--disable-alerts` | `DISABLE_ALERTS` | `false` | no |
 
 `--allowed-chats` / `ALLOWED_CHATS` takes a comma-separated list, e.g.
 `123456789,-987654321`. An empty value is accepted by `clap` but authorizes no one -- the bot
@@ -189,7 +190,7 @@ potential - Our own gate-filtered ranking
 pool - Pool metadata and every timeframe
 why - Full rationale for a pool, including why it did not qualify
 watch - Force or release tier-1 membership for a pool
-mute - Suppress signals for a pool for a duration
+mute - Suppress alerts for a pool for a duration
 track - How past picks did, wins and losses alike
 status - Ingest health and tier size
 wallet - Register your public key, or list your wallets
@@ -422,16 +423,15 @@ With `off` as the third argument, releases:
 
 - Not currently watched: `<address> is not currently watched (nothing to release).`
 - Watched and released: `<address> released back to screening-only.`
-- Watched but has an open paper position: the release is refused -- `<address> has an open paper
-  position and stays watched until it closes -- releasing it now would corrupt the measurement in
-  progress.` This is a known, deliberate limitation: `/watch off` cannot force a pool out of the
-  watched set while `scorer` has an open paper position on it.
+- Watched but has an open position, paper or real: the release is refused, because the pool's price
+  updates would stop. `/watch off` cannot override this; the pool is released once the position
+  closes.
 
 Unknown address (not in the `pools` table): `no pool found at <address>.`
 
 ### `/mute <address> <duration>`
 
-Suppresses `/potential` alerts for a pool, in this chat only, for a duration (`humantime` syntax,
+Suppresses pool alerts (see [Alerts](#alerts)) for a pool, in this chat only, for a duration (`humantime` syntax,
 e.g. `2h`, `45m`, `90m`, `1h30m`). Requires the pool to already exist (`/pool` lookup happens
 first): `no pool found at <address>.` otherwise.
 
@@ -476,6 +476,20 @@ geyser: last_slot 301829130  slot_gap 0  decode_errors 0  write_latency 4 ms  at
 
 If no signal has ever been written: `config: no signals recorded yet.` If no ingest health row
 exists yet: `no ingest health rows recorded yet.`
+
+### Alerts
+
+The bot also writes first, unless `DISABLE_ALERTS` is set. It checks once a minute.
+
+| Alert | Sent to | When |
+|---|---|---|
+| Now qualifies | every allowed chat | a pool clears `/potential` on the 1h timeframe, and had not in the last 3 hours |
+| No longer worth it | every allowed chat | an exit condition holds on a pool that qualified in the last 24 hours |
+| Out of range | the position owner's private chat, if it is on the allow-list | price has been outside the range for 15 minutes |
+
+`/mute` silences the first two for one pool in one chat. A range alert is sent once, and again only
+if the position spends 15 minutes back in range and then leaves. Alerts survive a restart without
+repeating; pool alerts more than an hour old are dropped.
 
 ### Never paste a key
 

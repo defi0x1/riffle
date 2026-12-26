@@ -22,7 +22,7 @@ use crate::config::Config;
 use crate::handlers::{Context, DispatchOutcome};
 use crate::ratelimit;
 use crate::secret_guard::wallet_message_carries_key_material;
-use crate::{handlers, render};
+use crate::{alerts, handlers, render};
 
 // Telegram allows roughly 1 message/second per chat. A paginated /why dump to one chat is
 // the case that would actually hit this; the allow-list stays small enough in practice that
@@ -52,6 +52,16 @@ impl common::Worker for TelegramWorker {
 
         let last_sent: Arc<AsyncMutex<HashMap<ChatId, Instant>>> =
             Arc::new(AsyncMutex::new(HashMap::new()));
+
+        if !self.config.disable_alerts {
+            tokio::spawn(alerts::run(
+                bot.clone(),
+                self.pool.clone(),
+                self.config.allowed_chats.clone(),
+                last_sent.clone(),
+                ct.clone(),
+            ));
+        }
 
         let mut listener = polling_default(bot.clone()).await;
         let updates = listener.as_stream();
@@ -178,7 +188,7 @@ async fn handle_message(
     send(bot, chat_id, outcome, last_sent).await
 }
 
-async fn send(
+pub(crate) async fn send(
     bot: &Bot,
     chat_id: ChatId,
     outcome: DispatchOutcome,
@@ -235,7 +245,7 @@ async fn register_commands(bot: &Bot) -> eyre::Result<()> {
             "Full rationale for a pool, including why it did not qualify",
         ),
         BotCommand::new("watch", "Force or release tier-1 membership for a pool"),
-        BotCommand::new("mute", "Suppress signals for a pool for a duration"),
+        BotCommand::new("mute", "Suppress alerts for a pool for a duration"),
         BotCommand::new("track", "How past picks did, wins and losses alike"),
         BotCommand::new("status", "Ingest health and tier size"),
         BotCommand::new("wallet", "Register your public key, or list your wallets"),

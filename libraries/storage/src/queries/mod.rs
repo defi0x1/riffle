@@ -10,6 +10,9 @@ pub use pool_detail::*;
 mod rationale;
 pub use rationale::*;
 
+mod alerts;
+pub use alerts::*;
+
 mod outcomes_summary;
 pub use outcomes_summary::*;
 

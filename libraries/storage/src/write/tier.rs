@@ -60,8 +60,9 @@ pub async fn promote_pools(
 }
 
 // A pool with an open paper position is exempt from demotion: ending its bin-state
-// subscription mid-outcome would corrupt the measurement the position exists to produce. The
-// exemption is enforced in the UPDATE itself via idx_paper_positions_open, not left to the
+// subscription mid-outcome would corrupt the measurement the position exists to produce.
+// A user's open position is exempt too, or its pool state would stop and the out-of-range alert
+// with it. The exemption is enforced in the UPDATE itself via idx_paper_positions_open, not left to the
 // caller to check, so a demotion sweep can never race an open position out of measurement.
 // Returns the pool addresses that were actually demoted.
 pub async fn demote_pools(
@@ -82,6 +83,10 @@ pub async fn demote_pools(
           AND NOT EXISTS (
               SELECT 1 FROM paper_positions pp
               WHERE pp.pool_address = pools.pool_address AND pp.closed_at IS NULL
+          )
+          AND NOT EXISTS (
+              SELECT 1 FROM positions pos
+              WHERE pos.pool_address = pools.pool_address AND pos.closed_at IS NULL
           )
         RETURNING pool_address
         "#,

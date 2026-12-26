@@ -1,0 +1,54 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT s.id::text AS \"key!\", s.pool_address, p.token_x, p.token_y, s.kind,\n               (s.numbers->>'r_org')::float8 AS r_org\n        FROM signals s\n        JOIN pools p ON p.pool_address = s.pool_address\n        WHERE s.ts >= $2\n          AND s.timeframe = '1h'\n          AND s.kind IN ('POTENTIAL', 'DEGRADING')\n          AND NOT p.is_blacklisted\n          AND NOT EXISTS (\n              SELECT 1 FROM signals prev\n              WHERE prev.pool_address = s.pool_address AND prev.timeframe = s.timeframe\n                AND prev.kind = s.kind\n                AND prev.ts < s.ts AND prev.ts > s.ts - INTERVAL '3 hours'\n          )\n          AND (s.kind = 'POTENTIAL' OR EXISTS (\n              SELECT 1 FROM signals prev\n              WHERE prev.pool_address = s.pool_address AND prev.timeframe = s.timeframe\n                AND prev.kind = 'POTENTIAL'\n                AND prev.ts < s.ts AND prev.ts > s.ts - INTERVAL '24 hours'\n          ))\n          AND NOT EXISTS (\n              SELECT 1 FROM muted_pools m\n              WHERE m.pool_address = s.pool_address AND m.chat_id = $1 AND m.until > now()\n          )\n          AND NOT EXISTS (\n              SELECT 1 FROM sent_alerts a WHERE a.chat_id = $1 AND a.alert_key = s.id::text\n          )\n        ORDER BY s.ts\n        LIMIT $3\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "key!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "pool_address",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "token_x",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "token_y",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "kind",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "r_org",
+        "type_info": "Float8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Timestamptz",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null,
+      false,
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "32185efe85f5910e088fbeadfe6db682a2fa678fa8fa0a256c4dd18d90a73598"
+}

@@ -43,6 +43,10 @@ pub struct Config {
     /// Advisory per-`/add` cap in USD; see `defaults::max_add_value_usd`.
     #[arg(long, env, default_value_t = defaults::max_add_value_usd())]
     pub max_add_value_usd: Decimal,
+
+    /// Only answer commands: never push a pool or position alert.
+    #[arg(long, env)]
+    pub disable_alerts: bool,
 }
 
 // bot_token is a bearer credential for the whole bot; it must never reach a log line, so
@@ -52,8 +56,12 @@ impl std::fmt::Display for Config {
         write!(
             f,
             "telegram::Config {{ bot_token: <redacted>, allowed_chats: {:?}, max_rows: {}, \
-             miniapp_base_url: {}, max_add_value_usd: {} }}",
-            self.allowed_chats, self.max_rows, self.miniapp_base_url, self.max_add_value_usd
+             miniapp_base_url: {}, max_add_value_usd: {}, disable_alerts: {} }}",
+            self.allowed_chats,
+            self.max_rows,
+            self.miniapp_base_url,
+            self.max_add_value_usd,
+            self.disable_alerts
         )
     }
 }
@@ -69,6 +77,7 @@ mod tests {
             max_rows: defaults::MAX_ROWS,
             miniapp_base_url: "https://t.me/FeeFarmBot/app".parse().unwrap(),
             max_add_value_usd: defaults::max_add_value_usd(),
+            disable_alerts: false,
         }
     }
 

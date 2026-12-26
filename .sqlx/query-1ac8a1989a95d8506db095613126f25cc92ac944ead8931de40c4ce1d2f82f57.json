@@ -1,0 +1,76 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        WITH states AS (\n            SELECT pos.position_address, s.ts, s.active_bin_id,\n                   s.active_bin_id BETWEEN pos.lower_bin AND pos.upper_bin AS in_range\n            FROM positions pos\n            JOIN wallets w ON w.pubkey = pos.wallet_address\n            JOIN lb_pool_state s ON s.pool_address = pos.pool_address\n            WHERE pos.closed_at IS NULL AND w.revoked_at IS NULL AND w.telegram_user_id = $1\n              AND s.ts > now() - INTERVAL '1 day' AND s.ts >= pos.opened_at\n        ),\n        latest AS (\n            SELECT DISTINCT ON (position_address) position_address, active_bin_id, in_range\n            FROM states\n            ORDER BY position_address, ts DESC\n        )\n        SELECT\n            pos.position_address, pos.pool_address, p.token_x, p.token_y,\n            pos.lower_bin, pos.upper_bin,\n            l.active_bin_id AS \"active_bin!\",\n            l.in_range AS \"in_range!\",\n            (\n                SELECT min(s.ts) FROM states s\n                WHERE s.position_address = l.position_address\n                  AND s.ts > COALESCE((\n                      SELECT max(o.ts) FROM states o\n                      WHERE o.position_address = l.position_address AND o.in_range <> l.in_range\n                  ), '-infinity')\n            ) AS \"since!\",\n            EXISTS (\n                SELECT 1 FROM sent_alerts a\n                WHERE a.chat_id = $1 AND a.alert_key = pos.position_address\n            ) AS \"alerted!\"\n        FROM latest l\n        JOIN positions pos ON pos.position_address = l.position_address\n        JOIN pools p ON p.pool_address = pos.pool_address\n        ORDER BY pos.opened_at\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "position_address",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "pool_address",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "token_x",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "token_y",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "lower_bin",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 5,
+        "name": "upper_bin",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 6,
+        "name": "active_bin!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 7,
+        "name": "in_range!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 8,
+        "name": "since!",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 9,
+        "name": "alerted!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "1ac8a1989a95d8506db095613126f25cc92ac944ead8931de40c4ce1d2f82f57"
+}

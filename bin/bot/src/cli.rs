@@ -47,7 +47,7 @@ pub enum Command {
         address: String,
         action: Option<WatchAction>,
     },
-    /// Suppresses signals for a pool for a duration, e.g. `2h`, `45m`.
+    /// Suppresses alerts for a pool for a duration, e.g. `2h`, `45m`.
     Mute {
         address: String,
         duration: humantime::Duration,
