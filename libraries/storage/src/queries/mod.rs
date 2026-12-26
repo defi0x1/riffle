@@ -13,6 +13,9 @@ pub use rationale::*;
 mod alerts;
 pub use alerts::*;
 
+mod backtest;
+pub use backtest::*;
+
 mod outcomes_summary;
 pub use outcomes_summary::*;
 

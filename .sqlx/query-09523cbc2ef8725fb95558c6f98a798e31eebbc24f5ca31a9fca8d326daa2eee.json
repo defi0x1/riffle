@@ -1,0 +1,48 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT bucket_start, price_close AS \"price!\", active_bin_close AS \"active_bin!\",\n               coalesce(trade_fee_usd, 0)::double precision AS \"trade_fee_usd!\",\n               active_tvl_median::double precision AS \"active_bin_liquidity!\"\n        FROM pool_metrics_5m\n        WHERE pool_address = $1 AND bucket_start >= $2 AND bucket_start < $3\n          AND price_close > 0 AND active_bin_close IS NOT NULL AND active_tvl_median > 0\n        ORDER BY bucket_start\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "bucket_start",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 1,
+        "name": "price!",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 2,
+        "name": "active_bin!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 3,
+        "name": "trade_fee_usd!",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 4,
+        "name": "active_bin_liquidity!",
+        "type_info": "Float8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      null,
+      null
+    ]
+  },
+  "hash": "09523cbc2ef8725fb95558c6f98a798e31eebbc24f5ca31a9fca8d326daa2eee"
+}

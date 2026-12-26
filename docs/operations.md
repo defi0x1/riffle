@@ -237,6 +237,29 @@ In every case the fix for "the process was down" is the same -- restart it -- an
 part, not all, of the "I need the missing window's data" gap: the swap/liquidity-event raw layer,
 not pool state and not the rollup/indicator layers built on top of it.
 
+## Checking the threshold against history
+
+```sh
+cargo run --release --bin backtest -- --config config/scorer.yaml --days 60
+```
+
+It replays stored rankings over a range of `r_min` values and prints how each would have done. It
+takes the same settings as `scorer`, so it starts from the thresholds in use, and only reads the
+database.
+
+The first 70% of the period chooses a threshold and the last 30% checks it. Trust the later columns:
+the earlier ones flatter whichever value won.
+
+- Each pick becomes a $1,000 position held for 72 hours under the live paper rules, one per pool at a
+  time. It opens when the ranked hour ends, never earlier.
+- It moves every regime's `r_min` together. The other ranking thresholds are not replayed: live paper
+  positions open on `r_min` alone.
+- Transaction costs are not included, and fees are estimated from pool totals.
+- Only measured (quality A) pools count. A position missing more than 10% of its 5-minute history is
+  skipped.
+- Below 30 positions it says so instead of naming a winner. A new deployment needs weeks of data
+  first.
+
 ## Holder concentration
 
 The indexer looks up the largest holders of every watched pool's token, at most every 6 hours. A

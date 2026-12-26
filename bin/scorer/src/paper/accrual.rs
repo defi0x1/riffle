@@ -1,4 +1,7 @@
-//! Pure per-mark estimates, kept separate from the storage calls that supply their inputs.
+//! Pure position estimates, kept separate from the storage calls that supply their inputs, so
+//! live paper positions and the backtest share one set of rules.
+
+use engine::Regime;
 
 /// Estimated in-range fee share for a paper position over one mark interval: its size
 /// relative to the active-bin liquidity it would be diluting, applied to the fee income the
@@ -13,14 +16,46 @@ pub fn estimated_fee_share(
     active_bin_liquidity: f64,
     in_range: bool,
 ) -> f64 {
-    if !in_range || pool_trade_fee_usd <= 0.0 || size_per_bin <= 0.0 {
+    // Unmeasured liquidity arrives as zero. Dividing by it would hand the position every fee the
+    // pool earned.
+    if !in_range || pool_trade_fee_usd <= 0.0 || size_per_bin <= 0.0 || active_bin_liquidity <= 0.0
+    {
         return 0.0;
     }
-    let denom = size_per_bin + active_bin_liquidity;
-    if denom <= 0.0 {
+    pool_trade_fee_usd * (1.0 - protocol_share) * size_per_bin
+        / (size_per_bin + active_bin_liquidity)
+}
+
+/// The bins a new position covers: wide enough for the volatility expected over its horizon.
+/// `None` without a bin step or any volatility to size it from.
+pub fn entry_range(
+    active_bin: i32,
+    sigma_d: f64,
+    regime: Regime,
+    bin_step: i16,
+) -> Option<(i32, i32)> {
+    if sigma_d <= 0.0 || bin_step <= 0 {
+        return None;
+    }
+    let horizon_days = if regime == Regime::V2 { 0.5 } else { 1.0 };
+    let w_half = lb_math::range_half_width(sigma_d, horizon_days);
+    let n_bins = lb_math::bin_count_for_half_width(w_half, bin_step as f64 / 10_000.0) as i32;
+    Some((active_bin - n_bins, active_bin + n_bins))
+}
+
+/// Impermanent loss against holding, for a price move since entry.
+pub fn impermanent_loss(
+    size_usd: f64,
+    entry_price: f64,
+    price: f64,
+    (lower_bin, upper_bin): (i32, i32),
+    bin_step: i16,
+) -> f64 {
+    let width = bin_count(lower_bin, upper_bin) as f64 * (bin_step as f64 / 10_000.0);
+    if entry_price <= 0.0 || width <= 0.0 {
         return 0.0;
     }
-    pool_trade_fee_usd * (1.0 - protocol_share) * (size_per_bin / denom)
+    lb_math::il_spot(size_usd, (price - entry_price) / entry_price, width)
 }
 
 /// Bins in an inclusive range.
@@ -44,6 +79,11 @@ mod tests {
     #[test]
     fn test_out_of_range_earns_nothing() {
         assert_eq!(estimated_fee_share(1_000.0, 0.0, 50.0, 500.0, false), 0.0);
+    }
+
+    #[test]
+    fn test_unmeasured_liquidity_earns_nothing() {
+        assert_eq!(estimated_fee_share(1_000.0, 0.0, 50.0, 0.0, true), 0.0);
     }
 
     #[test]
