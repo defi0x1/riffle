@@ -11,7 +11,7 @@ parts.
 Commands split into two tiers, and the split matters more than any individual command's syntax:
 
 - **Read-only commands** -- `/top`, `/volume`, `/potential`, `/pool`, `/why`, `/watch`, `/mute`,
-  `/status`, `/wallet`, `/balance`, `/positions`, `/profit` -- answer entirely in the chat. Most
+  `/track`, `/status`, `/wallet`, `/balance`, `/positions`, `/profit` -- answer entirely in the chat. Most
   render rows `scorer` already computed and persisted; `/watch`, `/mute`, and `/wallet` write a
   small operator/user decision (force tier-1 membership, suppress a signal, register a public
   key), never a computed ranking value, and none of them ever moves funds.
@@ -190,6 +190,7 @@ pool - Pool metadata and every timeframe
 why - Full rationale for a pool, including why it did not qualify
 watch - Force or release tier-1 membership for a pool
 mute - Suppress signals for a pool for a duration
+track - How past picks did, wins and losses alike
 status - Ingest health and tier size
 wallet - Register your public key, or list your wallets
 balance - Latest token balances for a registered wallet
@@ -440,6 +441,24 @@ first): `no pool found at <address>.` otherwise.
 
 A malformed duration (e.g. `/mute <address> notaduration`) is rejected by `clap` before it ever
 reaches this handler, and comes back as a parse error (see Troubleshooting).
+
+### `/track [days]`
+
+How the ranking's past picks actually did, over the last 30 days unless you give a number from 1
+to 365. The scorer opens a paper position whenever a pool qualifies and scores it after 24 and 72
+hours. Losers are counted like winners.
+
+```
+Track record (30d)
+paper positions, no real funds; every finished pick counts, losers included
+
+after 24h: 14 of 40 covered their loss (35%)
+   net -$200.00 (-0.50%)  = fees $300.00 - loss $500.00
+   fees predicted $900.00  time in range 62%
+```
+
+The numbers above are an example, not a result. Compare `fees` with `fees predicted` to see how
+optimistic the forecast is. Under 30 results the reply says there are too few to judge by.
 
 ### `/status`
 
