@@ -17,13 +17,13 @@ use storage::queries::{
 };
 use storage::types::Timeframe;
 use storage::write::{
-    NewOutcome, NewPaperPosition, NewPositionMark, insert_position_marks, open_paper_position,
-    upsert_outcome,
+    NewOutcome, NewPaperPosition, NewPositionMark, close_finished_paper_positions,
+    insert_position_marks, open_paper_position, upsert_outcome,
 };
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
-use super::{estimated_fee_share, is_in_range};
+use super::{bin_count, estimated_fee_share, is_hit, is_in_range};
 use crate::config::PipelineDefaultsConfig;
 use crate::signals::{SignalKind, classify};
 
@@ -33,8 +33,9 @@ const OUTCOME_HORIZONS: &[(&str, i64)] = &[("24h", 24), ("72h", 72)];
 
 /// Opens a paper position when a pool crosses the same attractiveness threshold a POTENTIAL
 /// signal would (never touches the chain -- these are rows in a table), marks every open
-/// position on a 5-minute cadence from the pool's own fee income, and finalises outcomes once
-/// a position has been open long enough. Runs two independent tick cadences under one
+/// position on a 5-minute cadence from the pool's own fee income, finalises outcomes once a
+/// position has been open long enough, and closes it after the last one so the pool can be
+/// tried again. Runs two independent tick cadences under one
 /// `Worker` since open/mark and outcome-checking have different natural intervals.
 pub struct PaperPositionWorker {
     pool: PgPool,
@@ -91,6 +92,15 @@ impl PaperPositionWorker {
                         "Finalising outcome failed, continuing"
                     );
                 }
+            }
+        }
+
+        if let Some((final_horizon, _)) = OUTCOME_HORIZONS.last() {
+            let closed = close_finished_paper_positions(&self.pool, final_horizon, now)
+                .await
+                .wrap_err_with(|| "Closing finished paper positions")?;
+            if closed > 0 {
+                tracing::info!(closed, "Closed finished paper positions");
             }
         }
         Ok(())
@@ -184,7 +194,8 @@ impl PaperPositionWorker {
             return Ok(());
         }
         let n_bins = lb_math::bin_count_for_half_width(w_half, bin_step_fraction) as i32;
-        let size_per_bin = v_star / self.engine_cfg.sizing.position_count as f64;
+        let (lower_bin, upper_bin) = (active_bin - n_bins, active_bin + n_bins);
+        let size_per_bin = v_star / bin_count(lower_bin, upper_bin) as f64;
 
         let position = NewPaperPosition {
             id: Uuid::new_v4(),
@@ -195,8 +206,8 @@ impl PaperPositionWorker {
             regime: Some(regime.to_string()),
             entry_price: Some(price),
             entry_active_bin: Some(active_bin),
-            lower_bin: Some(active_bin - n_bins),
-            upper_bin: Some(active_bin + n_bins),
+            lower_bin: Some(lower_bin),
+            upper_bin: Some(upper_bin),
             shape: Some("spot".to_string()),
             size_usd: Decimal::from_f64(v_star),
             size_per_bin: Decimal::from_f64(size_per_bin),
@@ -262,14 +273,19 @@ impl PaperPositionWorker {
             .size_per_bin
             .and_then(|d| d.to_f64())
             .unwrap_or(0.0);
-        let fees_this_interval =
-            estimated_fee_share(pool_fee_usd, size_per_bin, active_bin_liquidity, in_range);
+        let fees_this_interval = estimated_fee_share(
+            pool_fee_usd,
+            position.protocol_share_bps as f64 / 10_000.0,
+            size_per_bin,
+            active_bin_liquidity,
+            in_range,
+        );
 
         let entry_price = position.entry_price.unwrap_or(price);
         let size_usd = position.size_usd.and_then(|d| d.to_f64()).unwrap_or(0.0);
-        let width = ((upper - lower) as f64) * (position.bin_step as f64 / 10_000.0);
+        let width = bin_count(lower, upper) as f64 * (position.bin_step as f64 / 10_000.0);
         let il_usd = if entry_price > 0.0 && width > 0.0 {
-            let delta = ((price - entry_price) / entry_price).clamp(-width / 2.0, width / 2.0);
+            let delta = (price - entry_price) / entry_price;
             lb_math::il_spot(size_usd, delta, width)
         } else {
             0.0
@@ -341,7 +357,10 @@ impl PaperPositionWorker {
             (Some(fees), Some(lvr)) if lvr.abs() > 1e-9 => Some(fees / lvr),
             _ => None,
         };
-        let hit = r_real.map(|r| r >= 1.0);
+        let hit = lvr_real
+            .and_then(|d| d.to_f64())
+            .zip(fees_real.to_f64())
+            .and_then(|(il, fees)| is_hit(fees, il));
 
         let outcome = NewOutcome {
             position_id: position.id,

@@ -341,8 +341,9 @@ nothing -- it is a database row from the moment it is opened.
 
 Marking (`build_mark`) estimates fee income per interval via `estimated_fee_share`
 (`bin/scorer/src/paper/accrual.rs`): the position's `size_per_bin` as a fraction of
-`size_per_bin + active_bin_liquidity`, applied to the pool's actual `trade_fee_usd` for the interval,
-and only while the position is in range. The accrual module's own comment is explicit that this is
+`size_per_bin + active_bin_liquidity`, applied to the pool's actual `trade_fee_usd` for the interval
+less the protocol's share, and only while the position is in range. `size_per_bin` is the position's
+size over every bin in its range. Impermanent loss keeps growing once price leaves the range. The accrual module's own comment is explicit that this is
 an estimate, not the true per-bin `fee_*_per_token_stored` delta that `bin_states` would let it
 compute exactly -- reasonable, since no chain interaction happens in this worker at all and the
 estimate only ever applies while in range.
@@ -352,8 +353,12 @@ two horizons regardless of which regime it was opened under, which is a known sc
 than an accident: `docs/architecture.md` already notes a longer horizon referenced in nearby code
 comments for the stable regime is not implemented. `finalize_outcome` computes `r_real` as
 `fees_real / |lvr_real|` only when both are present and the LVR magnitude is non-trivial
-(`> 1e-9`); otherwise `r_real` and `hit` are left `None` rather than a divide producing a nonsensical
-number.
+(`> 1e-9`); otherwise `r_real` is left `None` rather than a divide producing a nonsensical number. `hit` is
+whether fees covered the loss, and is `None` only when both are zero.
+
+Once the last horizon is finalized the position is closed with reason `horizon`, which releases
+its pool from the watched set and lets the pool be tried again. Rows with `accounting_version` 1
+predate these rules and are left out of `outcomes_summary`.
 
 ### Sequence: rollup to signal
 

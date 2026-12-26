@@ -85,8 +85,7 @@ pub async fn register_wallet(
     Ok(outcome)
 }
 
-// Idempotent: revoking an already-revoked wallet again leaves revoked_at at its original value,
-// same as close_paper_position's COALESCE pattern.
+// Idempotent: revoking an already-revoked wallet again leaves revoked_at at its original value.
 pub async fn revoke_wallet(
     pool: &PgPool,
     pubkey: &str,

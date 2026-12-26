@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE paper_positions pp\n        SET closed_at = $2, close_reason = 'horizon'\n        WHERE pp.closed_at IS NULL\n          AND EXISTS (\n              SELECT 1 FROM outcomes o WHERE o.position_id = pp.id AND o.horizon = $1\n          )\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a17e522e50f89816190a3b70b2e9f965a2de9d0e6fb17514218deea730974bcf"
+}

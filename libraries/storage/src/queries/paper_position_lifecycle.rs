@@ -19,6 +19,7 @@ pub struct OpenPaperPosition {
     // Carried along so a mark can convert the bin range back into a fractional price width
     // for the impermanent-loss estimate without a second lookup.
     pub bin_step: i16,
+    pub protocol_share_bps: i32,
 }
 
 // Marked every 5 minutes for the lifetime of the position, so this is the whole open set on
@@ -29,8 +30,10 @@ pub async fn open_paper_positions(pool: &PgPool) -> eyre::Result<Vec<OpenPaperPo
         OpenPaperPosition,
         r#"
         SELECT pp.id, pp.pool_address, pp.venue, pp.opened_at, pp.entry_price, pp.entry_active_bin,
-               pp.lower_bin, pp.upper_bin, pp.size_usd, pp.size_per_bin, d.bin_step
+               pp.lower_bin, pp.upper_bin, pp.size_usd, pp.size_per_bin, d.bin_step,
+               p.protocol_share_bps
         FROM paper_positions pp
+        JOIN pools p ON p.pool_address = pp.pool_address
         JOIN lb_pool_params d ON d.pool_address = pp.pool_address
         WHERE pp.closed_at IS NULL
         ORDER BY pp.opened_at

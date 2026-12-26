@@ -150,7 +150,7 @@ pub struct ConfirmTransactionIntent {
 //     replayed `open` confirmation resolves to the same position row instead of a duplicate;
 //   - the cash flow insert is keyed on transaction_intent_id, so a replay cannot double-count
 //     the deposit/withdrawal/claim;
-//   - closing a position COALESCEs closed_at/close_reason, matching close_paper_position.
+//   - closing a position COALESCEs closed_at/close_reason, so a retry keeps the first values.
 // Everything happens in one transaction so a crash between steps never leaves an intent
 // CONFIRMED without its position or cash flow row, or vice versa.
 pub async fn confirm_transaction_intent(

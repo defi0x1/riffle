@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        SELECT pp.id, pp.pool_address, pp.venue, pp.opened_at, pp.entry_price, pp.entry_active_bin,\n               pp.lower_bin, pp.upper_bin, pp.size_usd, pp.size_per_bin, d.bin_step\n        FROM paper_positions pp\n        JOIN lb_pool_params d ON d.pool_address = pp.pool_address\n        WHERE pp.closed_at IS NULL\n        ORDER BY pp.opened_at\n        ",
+  "query": "\n        SELECT pp.id, pp.pool_address, pp.venue, pp.opened_at, pp.entry_price, pp.entry_active_bin,\n               pp.lower_bin, pp.upper_bin, pp.size_usd, pp.size_per_bin, d.bin_step,\n               p.protocol_share_bps\n        FROM paper_positions pp\n        JOIN pools p ON p.pool_address = pp.pool_address\n        JOIN lb_pool_params d ON d.pool_address = pp.pool_address\n        WHERE pp.closed_at IS NULL\n        ORDER BY pp.opened_at\n        ",
   "describe": {
     "columns": [
       {
@@ -57,6 +57,11 @@
         "ordinal": 10,
         "name": "bin_step",
         "type_info": "Int2"
+      },
+      {
+        "ordinal": 11,
+        "name": "protocol_share_bps",
+        "type_info": "Int4"
       }
     ],
     "parameters": {
@@ -73,8 +78,9 @@
       true,
       true,
       true,
+      false,
       false
     ]
   },
-  "hash": "07dc365e394dc695461f7b31dc8f58d60b59ddf38468e7c6a004ac33c0c9a229"
+  "hash": "c4b860dde5664749bf1a84a61792e68b7146338195b79915680eede427116a41"
 }
